@@ -68,28 +68,6 @@ function OfflineManifestSetup() {
   return null;
 }
 
-function GlobalErrorAlerts() {
-  // Without adb/logcat access during on-device testing, uncaught errors and
-  // rejected promises would otherwise fail completely silently in the WebView.
-  useEffect(() => {
-    const onError = (event: ErrorEvent) => {
-      alert(`Uncaught error: ${event.message}`);
-    };
-    const onRejection = (event: PromiseRejectionEvent) => {
-      const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
-      alert(`Unhandled promise rejection: ${reason}`);
-    };
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onRejection);
-    return () => {
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onRejection);
-    };
-  }, []);
-
-  return null;
-}
-
 export function Providers({
   children
 }: {
@@ -99,7 +77,6 @@ export function Providers({
     <>
       <NativeChromeSetup />
       <OfflineManifestSetup />
-      <GlobalErrorAlerts />
       <DownloadProgressIndicator />
       {children}
     </>
