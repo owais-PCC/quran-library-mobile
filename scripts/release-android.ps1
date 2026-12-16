@@ -54,6 +54,7 @@ if (-not (Test-Path $properties)) {
 
 # npm and gradle write warnings to stderr; only their exit codes matter.
 $ErrorActionPreference = "Continue"
+$env:NODE_OPTIONS = "--max-old-space-size=4096"  # the web build can run out of memory without it
 npm run build:android
 if ($LASTEXITCODE -ne 0) { throw "Web build failed." }
 Set-Location android
