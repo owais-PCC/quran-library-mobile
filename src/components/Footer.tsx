@@ -32,6 +32,9 @@ export default function Footer() {
           <p className="text-xs font-medium text-gray-500 uppercase tracking-widest">
             © 2026 QURAN LIBRARY: THE SACRED LIBRARY
           </p>
+          <p className="mt-2 text-xs text-gray-500">
+            Built by <a className="font-medium text-primary underline" href="https://tezztechgroup.com">Tezz Tech</a>
+          </p>
         </div>
       </div>
     </footer>

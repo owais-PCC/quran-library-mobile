@@ -4,7 +4,7 @@ export default function TermsPage() {
   return (
     <InfoPage title="Terms of Use">
       <p><em>Last updated: 16 December 2026</em></p>
-      <p>By using Quran Library you agree to these terms.</p>
+      <p>Quran Library is published by Tezz Technologies. By using it you agree to these terms.</p>
       <h2>Use</h2>
       <p>The app is for your personal reading, listening and study. Do not copy or redistribute its translations, tafsirs, fonts or recordings except as their owners allow. Do not alter the text of the Quran.</p>
       <h2>Accuracy</h2>

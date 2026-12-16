@@ -33,7 +33,7 @@ if (-not (Test-Path $properties)) {
         if (-not (Test-Path $keystore)) {
             New-Item -ItemType Directory -Force (Split-Path $keystore) | Out-Null
             & $keytool -genkeypair -keystore $keystore -storetype PKCS12 -alias upload -keyalg RSA -keysize 2048 `
-                -validity 10000 -dname "CN=Quran Library" -storepass:env QL_KEY_PASSWORD -keypass:env QL_KEY_PASSWORD
+                -validity 10000 -dname "CN=Quran Library, O=Tezz Technologies" -storepass:env QL_KEY_PASSWORD -keypass:env QL_KEY_PASSWORD
             if ($LASTEXITCODE -ne 0) { throw "keytool could not create the key." }
         }
         & $keytool -list -keystore $keystore -alias upload -storepass:env QL_KEY_PASSWORD | Out-Null

@@ -4,6 +4,7 @@ export default function AboutPage() {
   return (
     <InfoPage title="About">
       <p>Quran Library is an app for reading, listening to and studying the Quran, with translations and tafsir.</p>
+      <p>Built by <a className="text-primary underline" href="https://tezztechgroup.com">Tezz Tech</a>.</p>
       <h2>Credits</h2>
       <ul>
         <li>Quran data provided by Quran Foundation (<a className="text-primary underline" href="https://quran.com">Quran.com</a>).</li>

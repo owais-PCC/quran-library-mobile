@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <InfoPage title="Privacy Policy">
       <p><em>Effective and last updated: 16 December 2026</em></p>
-      <p>This policy covers the Quran Library app. The app uses Quran Foundation APIs and content (Quran.com). It is not an official Quran Foundation app.</p>
+      <p>This policy covers the Quran Library app, published by Tezz Technologies. The app uses Quran Foundation APIs and content (Quran.com). It is not an official Quran Foundation app.</p>
 
       <h2>Your data</h2>
       <p>The app has no accounts, advertising or analytics. Your settings, last reading position and downloads are stored on your device. We do not receive them.</p>
