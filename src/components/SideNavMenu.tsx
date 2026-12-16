@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { ChapterTiny, Juz } from "@/types/quran";
 import SearchIcon from "@/components/icons/SearchIcon";
-import { useAuth } from "@/context/AuthContext";
 
 interface SideNavMenuProps {
   isOpen: boolean;
@@ -26,7 +25,6 @@ export default function SideNavMenu({
   juzs,
 }: SideNavMenuProps) {
   useBackClose(isOpen, onClose);
-  const { user, signOutUser } = useAuth();
 
   const params = useParams();
   const pathname = usePathname();
@@ -34,7 +32,6 @@ export default function SideNavMenu({
   const currentPage = Number(params?.pageNumber) || 1;
   const [activeTab, setActiveTab] = useState<NavTab>("surah");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   // Navigate to a Mushaf page without causing a full re-mount
   const navigateToMushafPage = useCallback((page: number) => {
@@ -127,49 +124,6 @@ export default function SideNavMenu({
                       </svg>
                     </Link>
 
-                    {user && (
-                      <div className="relative">
-                        <button
-                          onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                          className={`w-7 h-7 rounded-full border transition-all overflow-hidden mt-0.5 ${
-                            isUserMenuOpen ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-emerald-500/20'
-                          }`}
-                        >
-                          <img
-                            src={user.photoUrl || ''}
-                            alt="User"
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-
-                        <>
-                          {isUserMenuOpen && (
-                            <>
-                              {/* Overlay to catch clicks outside */}
-                              <div 
-                                className="fixed inset-0 z-40" 
-                                onClick={() => setIsUserMenuOpen(false)}
-                              />
-                              <div
-                                className="absolute right-0 mt-2 w-32 bg-white rounded-xl shadow-xl border border-gray-100 py-1 z-50 overflow-hidden"
-                              >
-                                <button
-                                  onClick={() => signOutUser()}
-                                  className="w-full px-4 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2"
-                                >
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                                    <polyline points="16 17 21 12 16 7" />
-                                    <line x1="21" y1="12" x2="9" y2="12" />
-                                  </svg>
-                                  Sign Out
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </>
-                      </div>
-                    )}
                   </div>
                 </div>
                 <button

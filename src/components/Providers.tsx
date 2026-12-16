@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
-import { AuthProvider } from "@/context/AuthContext";
 import { hydrateManifest } from "@/lib/offline/manifest";
 import DownloadProgressIndicator from "@/components/offline/DownloadProgressIndicator";
 
@@ -97,12 +96,12 @@ export function Providers({
   children: React.ReactNode;
 }) {
   return (
-    <AuthProvider>
+    <>
       <NativeChromeSetup />
       <OfflineManifestSetup />
       <GlobalErrorAlerts />
       <DownloadProgressIndicator />
       {children}
-    </AuthProvider>
+    </>
   );
 }

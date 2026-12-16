@@ -7,7 +7,6 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useAudioContext, RECITERS, TRANSLATIONS, RTL_TRANSLATION_IDS } from "@/context/AudioContext";
 import { TAFSIRS } from "@/lib/tafsirs";
-import { useAuth } from "@/context/AuthContext";
 import { getManifestSnapshot, getStorageUsage, isTafsirFullyDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
 import { deleteSurahAudio, deleteTafsir, deleteTranslation, subscribeActiveDownloads } from "@/lib/offline/downloadManager";
 import chaptersTiny from "../../../public/data/chapters-tiny.json";
@@ -17,7 +16,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
-  User,
   BookOpen,
   Check,
   Mic2,
@@ -48,7 +46,6 @@ function formatBytes(bytes: number): string {
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { user } = useAuth();
   const {
     language,
     setLanguage,
@@ -338,18 +335,7 @@ export default function SettingsPage() {
         )}
 
         {/* Right action based on activeView */}
-        {activeView === "main" && <div className="w-9" />}
-        {activeView === "language" && (
-          <div className="w-9 h-9 rounded-full overflow-hidden border border-primary/10 shadow-sm">
-            {user?.photoUrl ? (
-              <img src={user.photoUrl} alt="Profile" className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full bg-primary/5 text-primary flex items-center justify-center font-bold text-sm">
-                <User size={16} />
-              </div>
-            )}
-          </div>
-        )}
+        {(activeView === "main" || activeView === "language") && <div className="w-9" />}
         {activeView === "reciter" && (
           <button
             onClick={() => setShowReciterSearch(!showReciterSearch)}

@@ -1,11 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
 import chapters from "../../public/data/chapters-tiny.json";
 import type { ChapterTiny } from "@/types/quran";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/context/AuthContext";
 import { resolveAyahAudioSrc, pruneStaleAyahAudio } from "@/lib/offline/resolve/audio";
 import { resolveTranslationText } from "@/lib/offline/resolve/translation";
 import { TAFSIRS, DEFAULT_TAFSIR_ID } from "@/lib/tafsirs";
@@ -187,8 +184,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAutoplay, setIsAutoplay] = useState(false);
 
-  const { user } = useAuth();
-
   // Persistent Settings
   const [reciterId, setReciterId] = useState(RECITERS[0].id);
   const [translationId, setTranslationId] = useState(20);
@@ -253,12 +248,6 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Unified Syncing Logic
-  const userRef = useRef(user);
-  useEffect(() => {
-    userRef.current = user;
-  }, [user]);
-
   const syncPreferences = useCallback((updates: Record<string, unknown>) => {
     Object.entries(updates).forEach(([key, value]) => {
       if (typeof value === 'object') {
@@ -267,54 +256,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         localStorage.setItem(key, String(value));
       }
     });
-
-    const currentUser = userRef.current;
-    if (currentUser) {
-      setDoc(doc(db, "users", currentUser.uid), updates, { merge: true }).catch((err) => {
-        console.error("Failed to sync preferences to Firestore:", err);
-      });
-    }
   }, []);
-
-  // Pull down any previously-synced preferences when a user signs in,
-  // so preferences follow the account across devices/reinstalls.
-  useEffect(() => {
-    if (!user) return;
-
-    (async () => {
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (!snap.exists()) return;
-        const data = snap.data();
-
-        if (data.language === 'en' || data.language === 'ur') {
-          setLanguageState(data.language);
-          localStorage.setItem('language', data.language);
-        }
-        if (typeof data.preferred_qari === 'number') {
-          setReciterId(data.preferred_qari);
-          localStorage.setItem('preferred_qari', String(data.preferred_qari));
-        }
-        if (typeof data.preferred_translation === 'number') {
-          setTranslationId(data.preferred_translation);
-          localStorage.setItem('preferred_translation', String(data.preferred_translation));
-        }
-        if (typeof data.preferred_tafsir === 'number') {
-          setTafsirIdState(data.preferred_tafsir);
-          localStorage.setItem('preferred_tafsir', String(data.preferred_tafsir));
-        }
-        if (data.last_opened_page) {
-          setLastReadState({
-            pageNumber: data.last_opened_page.pageNumber,
-            surahName: data.last_opened_page.surahName,
-          });
-          localStorage.setItem('last_opened_page', JSON.stringify(data.last_opened_page));
-        }
-      } catch (err) {
-        console.error("Failed to hydrate preferences from Firestore:", err);
-      }
-    })();
-  }, [user]);
 
   const ayahAudioRef = useRef<HTMLAudioElement | null>(null);
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
