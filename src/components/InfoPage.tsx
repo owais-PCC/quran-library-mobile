@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
 /** Public contact address, shown on the Privacy and Support pages. Set before release. */
-export const CONTACT_EMAIL = "";
+export const CONTACT_EMAIL = "info@tezztechgroup.com";
 
 export function Contact() {
   return CONTACT_EMAIL
