@@ -24,13 +24,13 @@ export default function Footer() {
 
         {/* Branding */}
         <div className="text-center mb-6">
-          <h3 className="text-lg font-semibold text-primary">Quran Assistant</h3>
+          <h3 className="text-lg font-semibold text-primary">Quran Library</h3>
         </div>
 
         {/* Copyright */}
         <div className="text-center border-t border-surface-container pt-6">
           <p className="text-xs font-medium text-gray-500 uppercase tracking-widest">
-            © 2024 QURAN ASSISTANT: THE SACRED LIBRARY
+            © 2026 QURAN LIBRARY: THE SACRED LIBRARY
           </p>
         </div>
       </div>

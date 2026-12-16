@@ -31,7 +31,9 @@ function NativeChromeSetup() {
           }
         }
 
-        if (data.canGoBack) {
+        // canGoBack misses in-app (pushState) navigation, which made Back close
+        // the app from any inner page.
+        if (data.canGoBack || window.location.pathname !== "/") {
           window.history.back();
         } else {
           App.exitApp();
