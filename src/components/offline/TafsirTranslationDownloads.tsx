@@ -13,6 +13,7 @@ import {
   confirmIfCellular,
   subscribeActiveDownloads,
 } from "@/lib/offline/downloadManager";
+import { BUNDLED_TAFSIR_IDS, BUNDLED_TRANSLATION_IDS } from "@/lib/offline/bundled";
 import { isTafsirFullyDownloaded, isTranslationDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
 
 // Only the resources we currently have pre-built bundles for — see
@@ -98,8 +99,8 @@ export default function TafsirTranslationDownloads() {
 
   if (!Capacitor.isNativePlatform()) return null;
 
-  const tafsirs = TAFSIRS.filter((t) => DOWNLOADABLE_TAFSIR_IDS.includes(t.id));
-  const translations = TRANSLATIONS.filter((t) => DOWNLOADABLE_TRANSLATION_IDS.includes(t.id));
+  const tafsirs = TAFSIRS.filter((t) => DOWNLOADABLE_TAFSIR_IDS.includes(t.id) && !BUNDLED_TAFSIR_IDS.includes(t.id));
+  const translations = TRANSLATIONS.filter((t) => DOWNLOADABLE_TRANSLATION_IDS.includes(t.id) && !BUNDLED_TRANSLATION_IDS.includes(t.id));
 
   const statusFor = (key: string, isDownloaded: boolean): Status => {
     if (downloading[key]) return "downloading";

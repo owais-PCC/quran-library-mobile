@@ -166,6 +166,8 @@ export const TRANSLATIONS: Translation[] = [
   { id: 19, name: "Pickthall", author: "M. M. W. Pickthall", slug: "en-pickthall" },
   { id: 203, name: "Al-Hilali & Khan", author: "Al-Hilali & Muhsin Khan", slug: "en-hilali-khan" },
   { id: 149, name: "Bridges' Translation", author: "Fadel Soliman", slug: "en-bridges" },
+  { id: 9001, name: "Arberry", author: "A. J. Arberry", slug: "en-arberry" },
+  { id: 9002, name: "Shakir", author: "M. H. Shakir", slug: "en-shakir" },
   { id: 57, name: "Transliteration", author: "Latin-script pronunciation", slug: "en-transliteration" },
   
   // Urdu
@@ -174,6 +176,7 @@ export const TRANSLATIONS: Translation[] = [
   { id: 234, name: "Fatah Muhammad Jalandhari (Urdu)", author: "Fatah Muhammad Jalandhari", slug: "ur-fatah-muhammad-jalandhari" },
   { id: 54, name: "Maulana Muhammad Junagarhi (Urdu)", author: "Maulana Muhammad Junagarhi", slug: "ur-junagarri" },
   { id: 151, name: "Tafsir-e-Usmani (Urdu)", author: "Shaykh al-Hind Mahmud al-Hasan", slug: "tafsir-e-usmani" },
+  { id: 9003, name: "Maududi (Urdu)", author: "Syed Abu Ali Maududi", slug: "ur-maududi-tanzil" },
   { id: 819, name: "Maulana Wahiduddin Khan (Urdu)", author: "Maulana Wahiduddin Khan", slug: "maulana-wahid-uddin-khan-urdu" },
   { id: 831, name: "Maududi (Roman Urdu)", author: "Abul Ala Maududi", slug: "maududi-roman-urdu" },
   { id: 156, name: "Fi Zilal al-Quran (Urdu)", author: "Sayyid Qutb", slug: "urdu-sayyid-qutb" },

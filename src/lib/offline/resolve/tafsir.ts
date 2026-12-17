@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { tafsirSurahPath, tafsirWholeBookPath } from "../paths";
 import { isTafsirSurahDownloaded } from "../manifest";
+import { BUNDLED_TAFSIR_IDS, readBundled } from "../bundled";
 
 export interface DownloadedTafsirEntry {
   text: string;
@@ -37,6 +38,10 @@ export async function resolveTafsirText(
   surah: number,
   ayah: number
 ): Promise<DownloadedTafsirEntry | null> {
+  if (BUNDLED_TAFSIR_IDS.includes(tafsirId)) {
+    const bundled = await readBundled<TafsirFile>(`tafsirs/${tafsirId}/${String(surah).padStart(3, "0")}.json`);
+    return bundled?.ayahs[`${surah}:${ayah}`] ?? null;
+  }
   if (!Capacitor.isNativePlatform()) return null;
   if (!isTafsirSurahDownloaded(tafsirId, surah)) return null;
 
