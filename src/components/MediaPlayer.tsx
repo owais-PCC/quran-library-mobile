@@ -525,7 +525,7 @@ const MediaPlayer = memo(function MediaPlayer() {
                   : 'text-sm'}`}
               dir={RTL_TRANSLATION_IDS.includes(translationId) ? "rtl" : "ltr"}
             >
-              {RTL_TRANSLATION_IDS.includes(translationId) ? translationText : `"${translationText}"`}
+              {translationText}
             </p>
           </div>
         )}
