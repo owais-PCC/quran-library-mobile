@@ -65,5 +65,3 @@ Set-Location ..
 $bundle = "android\app\build\outputs\bundle\release\app-release.aab"
 Write-Host "`nUpload this to Play Console: $((Resolve-Path $bundle).Path)"
 Write-Host "Keep safe (and back up): $keystore and its password."
-Write-Host "Key fingerprint, for Firebase sign-in:"
-& $keytool -printcert -jarfile $bundle | Select-String "SHA1:"

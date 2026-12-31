@@ -38,13 +38,13 @@ export default function OnboardingTutorial() {
   const content = {
     en: {
       title: "Welcome to Quran Library",
-      wordsText: "Hover (Desktop) or Tap (Mobile) on any Arabic word to see its meaning and hear its pronunciation.",
+      wordsText: "Tap on any Arabic word to see its meaning and hear its pronunciation.",
       ayahText: "Tap on any Ayah end sign (۝) to view options to play the recitation or read the complete Tafseer/Translation.",
       button: "Bismillah, Let's Begin",
     },
     ur: {
       title: "قرآن کریم میں خوش آمدید",
-      wordsText: "کسی بھی عربی لفظ پر کلک کریں (یا ماؤس لائیں) تاکہ اس کا ترجمہ دیکھیں اور تلفظ سنیں۔",
+      wordsText: "کسی بھی عربی لفظ پر کلک کریں تاکہ اس کا ترجمہ دیکھیں اور تلفظ سنیں۔",
       ayahText: "آڈیو تلاوت سننے یا مکمل تفسیر/ترجمہ پڑھنے کے لیے کسی بھی آیت کے اختتامی نشان (۝) پر کلک کریں۔",
       button: "بسم اللہ،  شروع کریں",
     }
