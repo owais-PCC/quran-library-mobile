@@ -8,6 +8,7 @@ import { useAudioContext, useAudioState, useAudioActions } from "@/context/Audio
 import { openDownloadModal } from "@/components/offline/DownloadModalHost";
 import type { MushafLine, MushafWord } from "@/types/mushaf";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { hapticLight, hapticSelection, hapticWarning } from "@/lib/haptics";
 import MushafSkeleton from "@/components/MushafSkeleton";
 import { getJuzForPage } from "@/utils/juz";
 import { getSurahNameArabic, getSurahForPage } from "@/utils/surah";
@@ -46,8 +47,25 @@ function SharedTooltip({
   onDismiss: () => void;
 }) {
   const translation = language === 'ur' ? word.ur : word.en;
-  if (!translation) return null;
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const [shiftX, setShiftX] = useState(0);
   const isTop = lineIdx > 0;
+
+  // Keep the bubble inside the screen for words near the left/right edges;
+  // the arrow keeps pointing at the word.
+  useLayoutEffect(() => {
+    const el = bubbleRef.current;
+    if (!el) return;
+    const margin = 8;
+    const rect = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    let shift = 0;
+    if (rect.left < margin) shift = margin - rect.left;
+    else if (rect.right > vw - margin) shift = vw - margin - rect.right;
+    setShiftX(shift);
+  }, [word.l, translation]);
+
+  if (!translation) return null;
 
   return (
     <div
@@ -55,11 +73,13 @@ function SharedTooltip({
         ${isTop ? "top-0 -translate-y-full pb-2" : "bottom-0 translate-y-full pt-2"}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className={`bg-[#54948F] text-white px-3 py-1.5 rounded-md
+      <div ref={bubbleRef} style={{ transform: `translateX(${shiftX}px)` }}
+        className={`bg-[#54948F] text-white px-3 py-1.5 rounded-md
         whitespace-nowrap font-medium shadow-lg relative
         ${language === 'ur' ? 'font-arabic text-lg pb-2' : 'text-sm'}`}>
         {translation}
-        <div className={`absolute left-1/2 -translate-x-1/2 w-0 h-0
+        <div style={{ left: `calc(50% - ${shiftX}px)` }}
+          className={`absolute -translate-x-1/2 w-0 h-0
           border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent
           ${isTop
             ? "top-full border-t-[6px] border-t-[#54948F]"
@@ -78,7 +98,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
 }: {
   pageNumber: number;
   lines: MushafLine[];
-  onOpenTafseer: (surah: number, ayah: number, arabicWords: string[], pageNumber: number) => void;
+  onOpenTafseer: (surah: number, ayah: number, pageNumber: number) => void;
 }) {
   const { playAyah } = useAudioActions();
   const { language } = useAudioState();
@@ -124,14 +144,14 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     if (actionMenuWord && menuContainerRef.current && gridRef.current) {
       const rect = menuContainerRef.current.getBoundingClientRect();
       const gridRect = gridRef.current.getBoundingClientRect();
-      const padding = 32;
+      const margin = 8;
+      const width = menuContainerRef.current.querySelector<HTMLElement>('[data-ayah-menu]')?.offsetWidth ?? 300;
+      const left = rect.left + rect.width / 2 - width / 2;
       let newShift = 0;
-      const menuWidth = 200;
-
-      if (rect.left - menuWidth/2 < gridRect.left + padding) {
-        newShift = (gridRect.left + padding) - (rect.left - menuWidth/2);
-      } else if (rect.right + menuWidth/2 > gridRect.right - padding) {
-        newShift = (gridRect.right - padding) - (rect.right + menuWidth/2);
+      if (left < gridRect.left - margin) {
+        newShift = gridRect.left - margin - left;
+      } else if (left + width > gridRect.right + margin) {
+        newShift = gridRect.right + margin - (left + width);
       }
       requestAnimationFrame(() => setMenuShift(newShift));
     }
@@ -141,12 +161,6 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     requestAnimationFrame(() => setActionMenuWord(null));
   }, [pageNumber, setActionMenuWord]);
 
-  useEffect(() => {
-    const isReady = document.fonts.check(`1em p${pageNumber}`);
-    console.log(
-      `[GRID RENDER] page=${pageNumber} | font_ready=${isReady} | lines=${lines.length} | ts=${performance.now().toFixed(1)}`
-    );
-  });  // no dependency array — fires after EVERY render
 
   function Basmalah() {
     return (
@@ -219,17 +233,6 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
             line.words.map((word, idx) => {
               const isTooltipActive = activeTooltip?.word.l === word.l;
 
-              const getAyahArabicWords = (surah: string, ayah: string) => {
-                const ayahWords: string[] = [];
-                lines.forEach(l => {
-                  l.words.forEach(w => {
-                    if (w.s === surah && w.a === ayah && !w.isStopSign) {
-                      ayahWords.push(w.c);
-                    }
-                  });
-                });
-                return ayahWords;
-              };
 
               return (
                 <div key={word.l || `word-${pageNumber}-${lineIdx}-${idx}`}
@@ -259,11 +262,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
                         isOpen={actionMenuWord?.l === word.l}
                         onClose={() => setActionMenuWord(null)}
                         onListen={() => playAyah(parseInt(word.s), parseInt(word.a))}
-                        onTafseer={() => onOpenTafseer(
-                          parseInt(word.s), parseInt(word.a),
-                          getAyahArabicWords(word.s, word.a),
-                          pageNumber
-                        )}
+                        onTafseer={() => onOpenTafseer(parseInt(word.s), parseInt(word.a), pageNumber)}
                         onDownload={() => {
                           openDownloadModal({
                             tab: "ayahRange",
@@ -310,6 +309,7 @@ const WordGlyphComponent = function WordGlyph({
 
   const handleTap = (e: React.MouseEvent | React.TouchEvent) => {
     e.stopPropagation();
+    hapticSelection();
     if (word.isStopSign) {
       onAction(word, lineIdx, 'stopSign');
     } else {
@@ -377,13 +377,14 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
 
   const { requestedPage, rightPage, leftPage, rightLines, leftLines } = activeSpread;
 
+  const [isDesktop, setIsDesktop] = useState(false);
   useEffect(() => {
-    const isRightReady = document.fonts.check(`1em p${activeSpread.rightPage}`);
-    const isLeftReady = document.fonts.check(`1em p${activeSpread.leftPage}`);
-    console.log(
-      `[SPREAD LAND] right=${activeSpread.rightPage} ready=${isRightReady} | left=${activeSpread.leftPage} ready=${isLeftReady} | ts=${performance.now().toFixed(1)}`
-    );
-  }, [activeSpread]);
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const [isFetching, setIsFetching] = useState(false);
   const [pendingDirection, setPendingDirection] = useState<'next' | 'prev' | null>(null);
   const [boundaryFlash, setBoundaryFlash] = useState<'start' | 'end' | null>(null);
@@ -401,19 +402,28 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   const [tafseerData, setTafseerData] = useState<{ 
     surah: number; 
     ayah: number; 
-    arabicWords: string[]; 
+    arabic: { page: number; words: string[] }[];
     surahName: string;
-    pageNumber: number;
   } | null>(null);
 
-  const handleOpenTafseer = useCallback((surah: number, ayah: number, arabicWords: string[], pageNumber: number) => {
+  const handleOpenTafseer = useCallback((surah: number, ayah: number, pageNumber: number) => {
+    // The popup sits on the ayah's last page; a long ayah may start on the one before.
+    const arabic = [pageNumber - 1, pageNumber]
+      .map((page) => ({
+        page,
+        words: (pageCacheRef.current.get(page) ?? [])
+          .flatMap((line) => line.words)
+          .filter((w) => Number(w.s) === surah && Number(w.a) === ayah && !w.isStopSign)
+          .map((w) => w.c),
+      }))
+      .filter((part) => part.words.length > 0);
+    arabic.forEach((part) => loadPageFont(part.page));
     const chapter = chaptersTiny.find(c => Number(c.id) === Number(surah));
     requestAnimationFrame(() => {
       setTafseerData({
         surah,
         ayah,
-        arabicWords,
-        pageNumber,
+        arabic,
         surahName: chapter?.name_simple || `Surah ${surah}`,
       });
       stopAudio();
@@ -539,10 +549,12 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   const navigateToPage = useCallback((pageTarget: number) => {
     if (isTransitioningRef.current) return;  // hard lock
     if (pageTarget > 604 || pageTarget < 1) {
+      hapticWarning();
       setBoundaryFlash(pageTarget > 604 ? 'end' : 'start');
       setTimeout(() => setBoundaryFlash(null), 400);
       return;
     }
+    hapticLight();
     setPendingDirection(pageTarget > stateRef.current.requestedPage ? 'next' : 'prev');
     router.replace(`/read?p=${pageTarget}`, { scroll: false });
     fetchPageData(pageTarget);
@@ -647,6 +659,128 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
     }
   };
 
+  // ---- Finger-following swipe (phones) --------------------------------------
+  // The page tracks the finger; the neighbouring page is mounted beside it and
+  // on release the pair either completes the turn or springs back. Transforms
+  // are written straight to the DOM so a drag never re-renders per frame.
+  const [dragSpread, setDragSpread] = useState<{ spread: SpreadData; dir: 'next' | 'prev' } | null>(null);
+  const activeElRef = useRef<HTMLDivElement | null>(null);
+  const dragElRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    startX: number; startY: number; startTime: number; dx: number;
+    axis: 'x' | 'y' | null; dir: 'next' | 'prev' | null; neighbor: SpreadData | null;
+  } | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const SETTLE_MS = 220;
+
+  const getCachedSpread = (page: number): SpreadData | null => {
+    if (page < 1 || page > 604) return null;
+    const rPage = getRightPageClient(page);
+    const lPage = rPage + 1 <= 604 ? rPage + 1 : rPage;
+    const rLines = pageCacheRef.current.get(rPage);
+    const lLines = pageCacheRef.current.get(lPage);
+    if (!rLines || !lLines) return null;
+    return { requestedPage: page, rightPage: rPage, leftPage: lPage, rightLines: rLines, leftLines: lLines };
+  };
+
+  // Positions both pages for a finger offset of `dx` pixels.
+  const paintDrag = (dx: number, animate: boolean) => {
+    const transition = animate ? `transform ${SETTLE_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)` : 'none';
+    const drag = dragRef.current;
+    const active = activeElRef.current;
+    if (active) {
+      active.style.transition = transition;
+      // Rubber-band when there is no page to reveal (first/last page).
+      active.style.transform = `translate3d(${drag && !drag.neighbor ? dx * 0.25 : dx}px, 0, 0)`;
+    }
+    const incoming = dragElRef.current;
+    if (incoming) {
+      const base = drag?.dir === 'next' ? '-100%' : '100%';
+      incoming.style.transition = transition;
+      incoming.style.transform = `translate3d(calc(${base} + ${dx}px), 0, 0)`;
+    }
+  };
+
+  // Place the incoming page before it is first painted, and put the resting
+  // page back at zero once a drag is over.
+  useLayoutEffect(() => {
+    if (dragRef.current) {
+      // While settling, the CSS transition owns the transforms.
+      if (!isTransitioningRef.current) paintDrag(dragRef.current.dx, false);
+    } else if (activeElRef.current && transitionState === 'idle') {
+      activeElRef.current.style.transition = 'none';
+      activeElRef.current.style.transform = 'translate3d(0, 0, 0)';
+    }
+  });
+
+  useEffect(() => () => {
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+  }, []);
+
+  const handleDragStart = (e: React.TouchEvent) => {
+    if (isDesktop || isFetching || isTransitioningRef.current || e.touches.length > 1) return;
+    const t = e.touches[0];
+    dragRef.current = {
+      startX: t.clientX, startY: t.clientY, startTime: performance.now(), dx: 0,
+      axis: null, dir: null, neighbor: null,
+    };
+  };
+
+  const handleDragMove = (e: React.TouchEvent) => {
+    const drag = dragRef.current;
+    if (!drag || isTransitioningRef.current) return;
+    const t = e.touches[0];
+    const dx = t.clientX - drag.startX;
+    const dy = t.clientY - drag.startY;
+    if (!drag.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (drag.axis !== 'x') return;
+    drag.dx = dx;
+    // Arabic reading order: dragging rightwards reveals the next page.
+    const dir = dx > 0 ? 'next' : 'prev';
+    if (dir !== drag.dir) {
+      drag.dir = dir;
+      drag.neighbor = getCachedSpread(stateRef.current.requestedPage + (dir === 'next' ? 1 : -1));
+      setDragSpread(drag.neighbor ? { spread: drag.neighbor, dir } : null);
+    }
+    paintDrag(dx, false);
+  };
+
+  const handleDragEnd = (e: React.TouchEvent) => {
+    const drag = dragRef.current;
+    if (!drag || drag.axis !== 'x' || isTransitioningRef.current) {
+      dragRef.current = null;
+      return;
+    }
+    const width = activeElRef.current?.offsetWidth || window.innerWidth;
+    const velocity = Math.abs(drag.dx) / Math.max(1, performance.now() - drag.startTime);
+    const wanted = e.type !== 'touchcancel' &&
+      (Math.abs(drag.dx) > width * 0.3 || (velocity > 0.4 && Math.abs(drag.dx) > 30));
+    const target = stateRef.current.requestedPage + (drag.dir === 'next' ? 1 : -1);
+    const neighbor = drag.neighbor;
+    const commit = wanted && !!neighbor;
+
+    isTransitioningRef.current = true;
+    paintDrag(commit ? (drag.dir === 'next' ? width : -width) : 0, true);
+    if (commit) hapticLight();
+
+    settleTimerRef.current = setTimeout(() => {
+      dragRef.current = null;
+      isTransitioningRef.current = false;
+      setDragSpread(null);
+      if (commit && neighbor) {
+        setActiveSpread(neighbor);
+        router.replace(`/read?p=${target}`, { scroll: false });
+        prefetchNeighbors(neighbor.rightPage, neighbor.leftPage);
+      } else if (wanted) {
+        // Page data not cached yet, or past the first/last page.
+        navigateToPage(target);
+      }
+    }, SETTLE_MS);
+  };
+
   const getTransformStyles = (isBuffer: boolean) => {
     const isNext = pendingDirection === 'next';
     
@@ -676,6 +810,8 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
   ];
   if (bufferSpread && (transitionState === 'preparing' || transitionState === 'sliding')) {
     spreadsToRender.push({ type: 'buffer', spread: bufferSpread });
+  } else if (dragSpread) {
+    spreadsToRender.push({ type: 'buffer', spread: dragSpread.spread });
   }
 
 
@@ -687,9 +823,9 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
     <main
       className="flex-1 w-full bg-background text-foreground overflow-hidden flex flex-col items-center justify-center p-0 lg:p-4"
       style={{ perspective: "2500px" }}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEndSwipe}
+      onTouchStart={isDesktop ? handleTouchStart : undefined}
+      onTouchMove={isDesktop ? handleTouchMove : undefined}
+      onTouchEnd={isDesktop ? handleTouchEndSwipe : undefined}
       onWheel={handleWheel}
     >
       <style jsx global>{`
@@ -701,7 +837,13 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
       `}</style>
       <SpecialFontLoader />
 
-      <div className="w-full max-w-[280dvh] flex-1 flex items-center lg:items-stretch justify-center relative overflow-hidden">
+      <div
+        className="w-full max-w-[280dvh] flex-1 flex items-center lg:items-stretch justify-center relative overflow-hidden"
+        onTouchStart={handleDragStart}
+        onTouchMove={handleDragMove}
+        onTouchEnd={handleDragEnd}
+        onTouchCancel={handleDragEnd}
+      >
 
         <div
           className={`absolute inset-0 z-[101] pointer-events-none rounded-sm border-8 border-red-500/20 bg-red-500/5 mix-blend-multiply transition-opacity duration-200 ${boundaryFlash ? "opacity-100" : "opacity-0"}`}
@@ -712,11 +854,14 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
             { pageNumber: spread.rightPage, lines: spread.rightLines },
             { pageNumber: spread.leftPage, lines: spread.leftLines },
           ];
-          const styles = getTransformStyles(type === 'buffer');
+          const isDragPage = type === 'buffer' && !bufferSpread;
+          const styles = isDragPage ? undefined : getTransformStyles(type === 'buffer');
 
           return (
             <div 
-              key={`spread-wrapper-${type}`}
+              // Keyed by page so the incoming page is not rebuilt when it lands.
+              key={`spread-${spread.requestedPage}${type === 'buffer' && spread.requestedPage === activeSpread.requestedPage ? '-dup' : ''}`}
+              ref={type === 'active' ? activeElRef : isDragPage ? dragElRef : undefined}
               className="absolute inset-0 w-full h-full will-change-transform bg-background"
               style={styles}
             >
@@ -726,7 +871,7 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
               >
                   <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-[1px] -translate-x-1/2 bg-divider/50 shadow-[0_0_20px_10px_rgba(var(--primary-rgb),0.08)] lg:block z-20" />
 
-                  {pages.map((page, index) => (
+                  {pages.filter(page => isDesktop || page.pageNumber === spread.requestedPage).map((page, index) => (
                     <article
                       key={`page-slot-${index}`}
                       style={{ backfaceVisibility: "hidden", transformStyle: "preserve-3d" }}
@@ -836,6 +981,7 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
         surahId={tafseerData?.surah || 0}
         surahName={tafseerData?.surahName || ""}
         ayahNumber={tafseerData?.ayah || 0}
+        arabic={tafseerData?.arabic}
         language={language}
         tafsirId={tafsirId}
       />

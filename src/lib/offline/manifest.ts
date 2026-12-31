@@ -208,6 +208,25 @@ export async function markTafsirWholeBookDownloaded(tafsirId: number, bytes: num
   await persist();
 }
 
+export async function markTafsirRefreshed(tafsirId: number): Promise<void> {
+  const entry = getManifest().tafsirs[String(tafsirId)];
+  if (!entry) return;
+  entry.downloadedAt = Date.now();
+  await persist();
+}
+
+/** Downloaded translations / fully downloaded tafsirs whose copy is older than maxAgeMs. */
+export function getStaleContent(maxAgeMs: number): { translations: number[]; tafsirs: number[] } {
+  const manifest = getManifest();
+  const cutoff = Date.now() - maxAgeMs;
+  return {
+    translations: Object.entries(manifest.translations).filter(([, e]) => e.downloadedAt < cutoff).map(([id]) => Number(id)),
+    tafsirs: Object.entries(manifest.tafsirs)
+      .filter(([id, e]) => e.downloadedAt < cutoff && isTafsirFullyDownloaded(Number(id)))
+      .map(([id]) => Number(id)),
+  };
+}
+
 export async function removeAyahAudioEntry(reciterSlug: string, surah: number, ayah: number): Promise<void> {
   const manifest = getManifest();
   const entry = manifest.audio[reciterSlug];

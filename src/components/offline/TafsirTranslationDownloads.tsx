@@ -13,6 +13,7 @@ import {
   confirmIfCellular,
   subscribeActiveDownloads,
 } from "@/lib/offline/downloadManager";
+import { BUNDLED_TAFSIR_IDS, BUNDLED_TRANSLATION_IDS } from "@/lib/offline/bundled";
 import { isTafsirFullyDownloaded, isTranslationDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
 
 // Only the resources we currently have pre-built bundles for — see
@@ -21,7 +22,7 @@ import { isTafsirFullyDownloaded, isTranslationDownloaded, getMissingTafsirSurah
 // Every tafsir the app offers (src/lib/tafsirs.ts TAFSIRS) is downloadable.
 const DOWNLOADABLE_TAFSIR_IDS = [14, 169, 160, 15, 16, 90, 91, 93, 94, 157, 159, 168, 817, 818];
 // Every translation the app offers (src/context/AudioContext.tsx TRANSLATIONS) is downloadable.
-const DOWNLOADABLE_TRANSLATION_IDS = [20, 84, 85, 22, 95, 158, 97, 234, 54, 151, 819, 831];
+const DOWNLOADABLE_TRANSLATION_IDS = [20, 84, 85, 22, 95, 158, 97, 234, 54, 151, 819, 831, 19, 203, 149, 57, 156];
 const ALL_SURAH_IDS = Array.from({ length: 114 }, (_, i) => i + 1);
 
 // TAFSIRS' raw names are ambiguous between these three Ibn Kathir editions
@@ -34,10 +35,16 @@ export const TAFSIR_DISPLAY_NAMES: Record<number, string> = {
   160: "Ibn Kathir — Urdu",
 };
 
+// Approximate size on the phone, in MB (measured from the saved files).
+const TAFSIR_MB: Record<number, number> = { 14: 18, 15: 45, 16: 3, 90: 19, 91: 7, 93: 17, 94: 9, 157: 42, 159: 9, 160: 55, 168: 21, 169: 41, 817: 6, 818: 11 };
+const TRANSLATION_MB: Record<number, number> = { 19: 1, 20: 1, 22: 1, 54: 1.5, 57: 1, 84: 1, 85: 1, 95: 5, 97: 11, 149: 1, 151: 1.3, 156: 1.6, 158: 1.6, 203: 1.2, 234: 1.5, 819: 1.4, 831: 1.1 };
+const formatMb = (mb?: number) => (mb === undefined ? "" : mb < 2 ? "about 1–2 MB" : `about ${Math.round(mb)} MB`);
+
 type Status = "idle" | "downloading" | "done" | "partial";
 
 function ResourceRow({
   name,
+  sizeMb,
   status,
   progress,
   missingCount,
@@ -45,6 +52,7 @@ function ResourceRow({
   onDelete,
 }: {
   name: string;
+  sizeMb?: number;
   status: Status;
   progress: { done: number; total: number } | null;
   missingCount?: number;
@@ -55,6 +63,7 @@ function ResourceRow({
     <div className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50">
       <div className="flex flex-col">
         <span className="text-sm font-semibold text-gray-700">{name}</span>
+        {status !== "done" && sizeMb !== undefined && <span className="text-[11px] text-muted">{formatMb(sizeMb)}</span>}
         {status === "partial" && (
           <span className="text-[11px] text-amber-600 font-medium">
             Partially downloaded — {missingCount} surah{missingCount === 1 ? "" : "s"} missing
@@ -98,8 +107,8 @@ export default function TafsirTranslationDownloads() {
 
   if (!Capacitor.isNativePlatform()) return null;
 
-  const tafsirs = TAFSIRS.filter((t) => DOWNLOADABLE_TAFSIR_IDS.includes(t.id));
-  const translations = TRANSLATIONS.filter((t) => DOWNLOADABLE_TRANSLATION_IDS.includes(t.id));
+  const tafsirs = TAFSIRS.filter((t) => DOWNLOADABLE_TAFSIR_IDS.includes(t.id) && !BUNDLED_TAFSIR_IDS.includes(t.id));
+  const translations = TRANSLATIONS.filter((t) => DOWNLOADABLE_TRANSLATION_IDS.includes(t.id) && !BUNDLED_TRANSLATION_IDS.includes(t.id));
 
   const statusFor = (key: string, isDownloaded: boolean): Status => {
     if (downloading[key]) return "downloading";
@@ -160,9 +169,9 @@ export default function TafsirTranslationDownloads() {
 
   return (
     <section key={refreshKey} className="space-y-4">
-      <h2 className="font-bold text-gray-800 tracking-tight px-2">Offline Tafsir & Translations</h2>
 
       <div className="bg-white rounded-3xl p-2 shadow-sm border border-gray-100 space-y-1">
+        <p className="px-3 pt-2 text-[11px] text-muted">Downloads work offline and refresh automatically whenever you are online.</p>
         <p className="px-3 pt-2 pb-1 text-[10px] font-bold text-muted uppercase tracking-widest">Tafsir</p>
         {tafsirs.map((t) => {
           const key = `tafsir:${t.id}`;
@@ -171,6 +180,7 @@ export default function TafsirTranslationDownloads() {
             <ResourceRow
               key={t.id}
               name={TAFSIR_DISPLAY_NAMES[t.id] ?? t.name}
+              sizeMb={TAFSIR_MB[t.id]}
               status={status}
               missingCount={missingCount}
               progress={downloading[key] ?? null}
@@ -187,6 +197,7 @@ export default function TafsirTranslationDownloads() {
             <ResourceRow
               key={t.id}
               name={t.name}
+              sizeMb={TRANSLATION_MB[t.id]}
               status={statusFor(key, isTranslationDownloaded(t.id))}
               progress={downloading[key] ?? null}
               onDownload={() => handleDownloadTranslation(t.id)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackClose } from "@/lib/useBackClose";
 import { Play, BookOpen, Download } from "lucide-react";
 
 interface AyahActionPopupProps {
@@ -23,12 +24,13 @@ export default function AyahActionPopup({
   position,
   shift = 0,
 }: AyahActionPopupProps) {
+  useBackClose(isOpen, onClose);
   const isUrdu = language === "ur";
   const isTop = position === "top";
 
   const labels = {
     listen: isUrdu ? "سنیں" : "Listen",
-    tafseer: isUrdu ? "تفسیر" : "Tafseer",
+    tafseer: isUrdu ? "ترجمہ و تفسیر" : "Translation & Tafsir",
     download: isUrdu ? "آیت ڈاؤن لوڈ کریں" : "Download ayah",
   };
 
@@ -55,7 +57,7 @@ export default function AyahActionPopup({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`bg-white border border-divider rounded-xl overflow-hidden shadow-2xl flex items-center p-1.5 gap-1.5 min-w-max pointer-events-auto`}>
+            <div data-ayah-menu className={`bg-white border border-divider rounded-xl overflow-hidden shadow-2xl flex items-center p-1.5 gap-1.5 min-w-max pointer-events-auto`}>
               <button
                 onClick={(e) => {
                   e.stopPropagation();

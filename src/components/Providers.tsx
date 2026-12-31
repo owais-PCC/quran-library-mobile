@@ -3,15 +3,16 @@
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
-import { AuthProvider } from "@/context/AuthContext";
 import { hydrateManifest } from "@/lib/offline/manifest";
+import { refreshStaleContent } from "@/lib/offline/downloadManager";
+import { Network } from "@capacitor/network";
 import DownloadProgressIndicator from "@/components/offline/DownloadProgressIndicator";
 
 function NativeChromeSetup() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
-    StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    StatusBar.setStyle({ style: Style.Light  /* dark icons for the light UI */ }).catch(() => {});
 
     if (Capacitor.getPlatform() === "android") {
       document.documentElement.style.setProperty("--safe-area-inset-top", "32px");
@@ -31,7 +32,9 @@ function NativeChromeSetup() {
           }
         }
 
-        if (data.canGoBack) {
+        // canGoBack misses in-app (pushState) navigation, which made Back close
+        // the app from any inner page.
+        if (data.canGoBack || window.location.pathname !== "/") {
           window.history.back();
         } else {
           App.exitApp();
@@ -59,30 +62,18 @@ function OfflineManifestSetup() {
   // instead of hitting Filesystem on every playback/read.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    hydrateManifest().catch((err) => {
-      console.error("Failed to hydrate offline manifest:", err);
+    // Once the manifest is loaded, refresh stale downloads now and each time
+    // the phone comes back online. Offline, existing copies keep working.
+    hydrateManifest()
+      .then(() => refreshStaleContent())
+      .catch((err) => {
+        console.error("Failed to hydrate offline manifest:", err);
+      });
+    const sub = Network.addListener("networkStatusChange", (status) => {
+      if (status.connected) refreshStaleContent().catch(() => {});
     });
-  }, []);
-
-  return null;
-}
-
-function GlobalErrorAlerts() {
-  // Without adb/logcat access during on-device testing, uncaught errors and
-  // rejected promises would otherwise fail completely silently in the WebView.
-  useEffect(() => {
-    const onError = (event: ErrorEvent) => {
-      alert(`Uncaught error: ${event.message}`);
-    };
-    const onRejection = (event: PromiseRejectionEvent) => {
-      const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
-      alert(`Unhandled promise rejection: ${reason}`);
-    };
-    window.addEventListener("error", onError);
-    window.addEventListener("unhandledrejection", onRejection);
     return () => {
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onRejection);
+      sub.then((h) => h.remove());
     };
   }, []);
 
@@ -95,12 +86,11 @@ export function Providers({
   children: React.ReactNode;
 }) {
   return (
-    <AuthProvider>
+    <>
       <NativeChromeSetup />
       <OfflineManifestSetup />
-      <GlobalErrorAlerts />
       <DownloadProgressIndicator />
       {children}
-    </AuthProvider>
+    </>
   );
 }

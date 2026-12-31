@@ -2,6 +2,7 @@ import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { translationPath } from "../paths";
 import { isTranslationDownloaded } from "../manifest";
+import { BUNDLED_TRANSLATION_IDS, readBundled } from "../bundled";
 
 export interface DownloadedTranslationEntry {
   text: string;
@@ -33,6 +34,10 @@ export async function resolveTranslationText(
   surah: number,
   ayah: number
 ): Promise<DownloadedTranslationEntry | null> {
+  if (BUNDLED_TRANSLATION_IDS.includes(translationId)) {
+    const bundled = await readBundled<TranslationFile>(`translations/${translationId}.json`);
+    return bundled?.ayahs[`${surah}:${ayah}`] ?? null;
+  }
   if (!Capacitor.isNativePlatform()) return null;
   if (!isTranslationDownloaded(translationId)) return null;
 
