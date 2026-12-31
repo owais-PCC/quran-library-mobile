@@ -1,55 +1,107 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FRAME_PADDING, pageFrameSvg } from "@/lib/pageFrame";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { loadPageFont } from "@/lib/fontLoader";
+import { FRAME_PADDING, ornateLayout, pageFrameSvg } from "@/lib/pageFrame";
 
-/** Draws the border round a Mushaf page and keeps its lines inside it. */
-export default function PageFrame({ ornate, children }: { ornate: boolean; children: React.ReactNode }) {
+/**
+ * Draws the border round a Mushaf page and keeps its lines inside it.
+ * Pages 1 and 2 (ornate) get a round medallion with the surah title above it.
+ * Frame and text stay hidden until the page fonts are ready, so they appear together.
+ */
+export default function PageFrame({ pageNumber, title, children }: {
+  pageNumber: number;
+  title?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ornate = pageNumber <= 2;
   const boxRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [fit, setFit] = useState(1);
+  const [fontsReady, setFontsReady] = useState(false);
+
+  const layout = useMemo(() => (ornate && size.w ? ornateLayout(size.w, size.h) : null), [ornate, size.w, size.h]);
+  const frameHeight = layout?.height ?? size.h;
+  const svg = useMemo(() => (size.w ? pageFrameSvg(size.w, frameHeight, ornate) : ""), [size.w, frameHeight, ornate]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const show = () => { if (!cancelled) setFontsReady(true); };
+    Promise.all([
+      loadPageFont(pageNumber),
+      document.fonts.load("32px QuranCommon", "header"),
+      document.fonts.load("32px surah-name-v2"),
+    ])
+      .then(() => document.fonts.ready)
+      .then(show, show); // never leave the page blank if a font fails
+    return () => { cancelled = true; };
+  }, [pageNumber]);
 
   useEffect(() => {
     const box = boxRef.current;
-    const text = textRef.current;
-    if (!box || !text) return;
-
-    // Scale the text down only if a line is wider than the space inside the frame.
-    // offsetWidth ignores transforms, so measuring is not affected by the current scale.
-    const measure = () => {
-      if (!box.clientWidth) return; // hidden page slot
-      setSize({ w: box.clientWidth, h: box.clientHeight });
-      let next = 1;
-      text.querySelectorAll<HTMLElement>("[data-line]").forEach((line) => {
-        const needed = Array.from(line.children).reduce((sum, el) => sum + (el as HTMLElement).offsetWidth, 0);
-        if (needed > line.clientWidth) next = Math.min(next, (line.clientWidth / needed) * 0.985);
-      });
-      setFit(next);
-    };
-
-    const observer = new ResizeObserver(measure);
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth) setSize({ w: box.clientWidth, h: box.clientHeight }); // 0 = hidden page slot
+    });
     observer.observe(box);
-    // Page fonts arrive after the first layout.
-    document.fonts.addEventListener("loadingdone", measure);
-    document.fonts.ready.then(measure);
-    return () => {
-      observer.disconnect();
-      document.fonts.removeEventListener("loadingdone", measure);
-    };
+    return () => observer.disconnect();
   }, []);
 
-  const svg = useMemo(() => (size.w ? pageFrameSvg(size.w, size.h, ornate) : ""), [size.w, size.h, ornate]);
+  // Scale the text down only if a line does not fit inside the frame.
+  // offsetWidth ignores transforms, so measuring is not affected by the current scale.
+  // Applied before the browser paints, so the text never visibly changes size.
+  useLayoutEffect(() => {
+    const text = textRef.current;
+    if (!text || !size.w) return;
+    const lines = Array.from(text.querySelectorAll<HTMLElement>("[data-line]"));
+    let next = 1;
+    lines.forEach((line, i) => {
+      // The bismillah sits in a full-width box, so measure its text instead.
+      const measured = line.querySelector("[data-measure]");
+      const items = measured ? [measured] : Array.from(line.children);
+      const width = items.reduce((sum, el) => sum + (el as HTMLElement).offsetWidth, 0);
+      if (!width) return;
+      if (layout) {
+        // Inside a circle each line has its own limit: the chord at its distance from the centre.
+        const rowHeight = line.offsetHeight;
+        const fromCentre = Math.abs(i - (lines.length - 1) / 2) * rowHeight + rowHeight * 0.3;
+        next = Math.min(next, (2 * (layout.radius - 10)) / Math.hypot(width, 2 * fromCentre));
+      } else if (width > line.clientWidth) {
+        next = Math.min(next, (line.clientWidth / width) * 0.985);
+      }
+    });
+    text.style.transform = next < 1 ? `scale(${next})` : "";
+  }, [size.w, size.h, layout, fontsReady]);
+
+  const textStyle: React.CSSProperties = layout
+    ? {
+        padding: `${(layout.height - 2 * layout.radius) / 2}px ${(size.w - 2 * layout.radius) / 2}px`,
+        ["--opening-row" as string]: `${Math.min(40, (layout.radius * 1.6) / 7)}px`,
+      }
+    : { padding: FRAME_PADDING };
 
   return (
     <div ref={boxRef} className="relative z-10 flex-1 min-h-0 mx-1 lg:mx-6 select-none">
-      <div className="absolute inset-0 pointer-events-none" dangerouslySetInnerHTML={{ __html: svg }} />
       <div
-        ref={textRef}
-        className="relative w-full h-full"
-        style={{ padding: ornate ? FRAME_PADDING.ornate : FRAME_PADDING.plain, transform: fit < 1 ? `scale(${fit})` : undefined }}
+        className="absolute inset-x-0"
+        style={{
+          top: (size.h - frameHeight) / 2,
+          height: frameHeight || "100%",
+          visibility: fontsReady && size.w ? "visible" : "hidden",
+        }}
       >
-        {children}
+        <div className="absolute inset-0 pointer-events-none" dangerouslySetInnerHTML={{ __html: svg }} />
+        <div ref={textRef} className="relative w-full h-full" style={textStyle}>
+          {children}
+        </div>
+        {layout && (
+          <div
+            className="absolute flex items-center justify-center pointer-events-none"
+            style={{ left: layout.title.x, top: layout.title.y, width: layout.title.width, height: layout.title.height, fontSize: layout.title.width / 8.6 }}
+          >
+            {title}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -19,6 +19,7 @@ import DownloadPageButton from "@/components/offline/DownloadPageButton";
 import AyahActionPopup from "./quran/AyahActionPopup";
 import AyahTafseerDrawer from "./quran/AyahTafseerDrawer";
 import PageFrame from "./quran/PageFrame";
+import SurahHeader from "./quran/SurahHeader";
 
 const chaptersTiny = chapters as ChapterTiny[];
 
@@ -167,6 +168,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     return (
       <div className="flex w-full h-full items-center justify-center text-black">
         <span
+          data-measure
           className="leading-none text-[clamp(1.2rem,5vw,1.5rem)] lg:text-[1.5em]"
           style={{
             fontFamily: "QuranCommon",
@@ -181,10 +183,11 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
   }
 
   // Pages 1 and 2 have only a few lines: drop the blank rows so the text sits in the middle.
+  // Their surah title is drawn by PageFrame, above the medallion.
   const isOpeningPage = pageNumber <= 2;
   const linesToRender = lines
     .slice(0, 15)
-    .filter((line) => !isOpeningPage || line.words.length > 0 || ["surah_name", "basmalah", "basmallah"].includes(line.type));
+    .filter((line) => !isOpeningPage || line.words.length > 0 || ["basmalah", "basmallah"].includes(line.type));
 
   return (
     <div
@@ -203,7 +206,7 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
         style={{
           fontFamily: `p${pageNumber}`,
           gridTemplateRows: isOpeningPage
-            ? `repeat(${linesToRender.length}, minmax(0, 48px))`
+            ? `repeat(${linesToRender.length}, var(--opening-row, 34px))`
             : "repeat(15, minmax(0, 1fr))",
           alignContent: isOpeningPage ? "center" : undefined,
         }}
@@ -216,23 +219,8 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
           style={{ justifyContent: line.is_centered ? "center" : "space-between" }}
         >
           {line.type === "surah_name" ? (
-            <div className={`relative flex w-full h-full items-center justify-center text-secondary ${isOpeningPage ? "scale-[0.68]" : ""}`}>
-              <span
-                className="block text-center leading-none opacity-90 text-[clamp(1.5rem,8vw,2.5rem)] lg:text-[clamp(2.4rem,7vw,2.7rem)]"
-                style={{
-                  fontFamily: "QuranCommon",
-                  fontVariantLigatures: "common-ligatures",
-                  fontFeatureSettings: '"liga" on'
-                }}
-              >
-                header
-              </span>
-              <span
-                className="absolute leading-none text-[clamp(1.1rem,7vw,2.1rem)] lg:text-[clamp(1.8rem,7.5vw,2.1rem)]"
-                style={{ fontFamily: "surah-name-v2", marginTop: "-0.2rem" }}
-              >
-                {`surah${String(Number(line.surah) || 0).padStart(3, "0")}`}
-              </span>
+            <div className="h-full w-full text-[clamp(1.7rem,9.2vw,2.5rem)] lg:text-[clamp(2.4rem,7vw,2.7rem)]">
+              <SurahHeader surah={line.surah ?? 0} />
             </div>
           ) : ["basmalah", "basmallah"].includes(line.type) ? (
             <Basmalah />
@@ -927,7 +915,11 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
                         </div>
                       </div>
 
-                      <PageFrame key={`frame-${page.pageNumber}`} ornate={page.pageNumber <= 2}>
+                      <PageFrame
+                        key={`frame-${page.pageNumber}`}
+                        pageNumber={page.pageNumber}
+                        title={page.pageNumber <= 2 ? <SurahHeader surah={getSurahForPage(page.lines)} /> : undefined}
+                      >
                         <FifteenLineGrid
                           key={`grid-${page.pageNumber}`}
                           pageNumber={page.pageNumber}
