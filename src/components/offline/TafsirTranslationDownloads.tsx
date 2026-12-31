@@ -35,10 +35,16 @@ export const TAFSIR_DISPLAY_NAMES: Record<number, string> = {
   160: "Ibn Kathir — Urdu",
 };
 
+// Approximate size on the phone, in MB (measured from the saved files).
+const TAFSIR_MB: Record<number, number> = { 14: 18, 15: 45, 16: 3, 90: 19, 91: 7, 93: 17, 94: 9, 157: 42, 159: 9, 160: 55, 168: 21, 169: 41, 817: 6, 818: 11 };
+const TRANSLATION_MB: Record<number, number> = { 19: 1, 20: 1, 22: 1, 54: 1.5, 57: 1, 84: 1, 85: 1, 95: 5, 97: 11, 149: 1, 151: 1.3, 156: 1.6, 158: 1.6, 203: 1.2, 234: 1.5, 819: 1.4, 831: 1.1 };
+const formatMb = (mb?: number) => (mb === undefined ? "" : mb < 2 ? "about 1–2 MB" : `about ${Math.round(mb)} MB`);
+
 type Status = "idle" | "downloading" | "done" | "partial";
 
 function ResourceRow({
   name,
+  sizeMb,
   status,
   progress,
   missingCount,
@@ -46,6 +52,7 @@ function ResourceRow({
   onDelete,
 }: {
   name: string;
+  sizeMb?: number;
   status: Status;
   progress: { done: number; total: number } | null;
   missingCount?: number;
@@ -56,6 +63,7 @@ function ResourceRow({
     <div className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50">
       <div className="flex flex-col">
         <span className="text-sm font-semibold text-gray-700">{name}</span>
+        {status !== "done" && sizeMb !== undefined && <span className="text-[11px] text-muted">{formatMb(sizeMb)}</span>}
         {status === "partial" && (
           <span className="text-[11px] text-amber-600 font-medium">
             Partially downloaded — {missingCount} surah{missingCount === 1 ? "" : "s"} missing
@@ -172,6 +180,7 @@ export default function TafsirTranslationDownloads() {
             <ResourceRow
               key={t.id}
               name={TAFSIR_DISPLAY_NAMES[t.id] ?? t.name}
+              sizeMb={TAFSIR_MB[t.id]}
               status={status}
               missingCount={missingCount}
               progress={downloading[key] ?? null}
@@ -188,6 +197,7 @@ export default function TafsirTranslationDownloads() {
             <ResourceRow
               key={t.id}
               name={t.name}
+              sizeMb={TRANSLATION_MB[t.id]}
               status={statusFor(key, isTranslationDownloaded(t.id))}
               progress={downloading[key] ?? null}
               onDownload={() => handleDownloadTranslation(t.id)}
