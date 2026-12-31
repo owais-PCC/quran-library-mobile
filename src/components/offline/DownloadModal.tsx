@@ -7,12 +7,12 @@ import { useAudioContext } from "@/context/AudioContext";
 import { buildAyahAudioUrl } from "@/context/AudioContext";
 import {
   enqueueAudioDownload,
-  confirmIfCellular,
   countAyahsForScope,
   estimateAudioBytes,
   isOnline,
   type AudioDownloadScope,
 } from "@/lib/offline/downloadManager";
+import { allowDownload } from "@/lib/offline/dataPolicy";
 import chaptersTiny from "../../../public/data/chapters-tiny.json";
 
 interface ChapterTinyEntry {
@@ -99,15 +99,7 @@ export default function DownloadModal({
         return;
       }
 
-      const { needsConfirm, estimatedBytes } = await confirmIfCellular(ayahCount);
-      if (needsConfirm) {
-        const mb = (estimatedBytes / 1_000_000).toFixed(1);
-        const proceed = confirm(`Download ~${mb} MB over cellular data?`);
-        if (!proceed) {
-          setStarting(false);
-          return;
-        }
-      }
+      if (!(await allowDownload(estimateAudioBytes(ayahCount)))) return;
       const label = { ayahRange: "Ayah Range", page: "Page", pageRange: "Page Range", surah: "Surah" }[tab];
       const handle = enqueueAudioDownload(scope, buildAyahAudioUrl);
       handle.promise

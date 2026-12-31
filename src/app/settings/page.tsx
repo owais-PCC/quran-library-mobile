@@ -9,6 +9,7 @@ import { useAudioContext, RECITERS, TRANSLATIONS, RTL_TRANSLATION_IDS } from "@/
 import { TAFSIRS } from "@/lib/tafsirs";
 import { getManifestSnapshot, getStorageUsage, isTafsirFullyDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
 import { deleteSurahAudio, deleteTafsir, deleteTranslation, subscribeActiveDownloads } from "@/lib/offline/downloadManager";
+import { getWifiOnly, setWifiOnly } from "@/lib/offline/dataPolicy";
 import chaptersTiny from "../../../public/data/chapters-tiny.json";
 import TafsirTranslationDownloads, { TAFSIR_DISPLAY_NAMES } from "@/components/offline/TafsirTranslationDownloads";
 
@@ -25,6 +26,7 @@ import {
   Trash2,
   Play,
   HardDrive,
+  Wifi,
 } from "lucide-react";
 
 interface ChapterTinyEntry {
@@ -62,6 +64,8 @@ export default function SettingsPage() {
   // Android back returns to the settings list instead of leaving Settings.
   useBackClose(activeView !== "main", () => setActiveView("main"));
   const [refreshKey, setRefreshKey] = useState(0);
+  const [wifiOnly, setWifiOnlyState] = useState(false);
+  useEffect(() => setWifiOnlyState(getWifiOnly()), []);
 
   // Search filter query states
   const [searchReciterQuery, setSearchReciterQuery] = useState("");
@@ -402,6 +406,25 @@ export default function SettingsPage() {
                 </div>
               </section>
             ))}
+            <label className="bg-white rounded-2xl shadow-sm min-h-14 px-4 py-3 flex items-center gap-3 -mt-3">
+              <Wifi size={20} className="text-primary shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-base font-medium text-gray-900">Download over Wi-Fi only</span>
+                <span className="block text-sm text-gray-500">
+                  {wifiOnly ? "Nothing is downloaded on mobile data" : "You are warned before using mobile data"}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={wifiOnly}
+                onChange={(e) => {
+                  hapticSelection();
+                  setWifiOnly(e.target.checked);
+                  setWifiOnlyState(e.target.checked);
+                }}
+                className="w-5 h-5 accent-primary shrink-0"
+              />
+            </label>
             <p className="text-xs text-gray-400 text-center">Changes are saved automatically</p>
           </div>
         )}

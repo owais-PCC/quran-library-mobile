@@ -10,9 +10,9 @@ import {
   enqueueTranslationDownload,
   deleteTafsir,
   deleteTranslation,
-  confirmIfCellular,
   subscribeActiveDownloads,
 } from "@/lib/offline/downloadManager";
+import { allowDownload } from "@/lib/offline/dataPolicy";
 import { BUNDLED_TAFSIR_IDS, BUNDLED_TRANSLATION_IDS } from "@/lib/offline/bundled";
 import { isTafsirFullyDownloaded, isTranslationDownloaded, getMissingTafsirSurahs } from "@/lib/offline/manifest";
 
@@ -128,11 +128,7 @@ export default function TafsirTranslationDownloads() {
 
   const handleDownloadTafsir = async (tafsirId: number) => {
     const key = `tafsir:${tafsirId}`;
-    const { needsConfirm, estimatedBytes } = await confirmIfCellular(114);
-    if (needsConfirm) {
-      const mb = (estimatedBytes / 1_000_000).toFixed(1);
-      if (!confirm(`Download this tafsir (~${mb} MB) over cellular data?`)) return;
-    }
+    if (!(await allowDownload((TAFSIR_MB[tafsirId] ?? 0) * 1_000_000))) return;
     setDownloading((d) => ({ ...d, [key]: { done: 0, total: 114 } }));
     const handle = enqueueTafsirDownload(tafsirId);
     const unsubscribe = handle.onProgress((p) => setDownloading((d) => ({ ...d, [key]: p })));
@@ -151,6 +147,7 @@ export default function TafsirTranslationDownloads() {
 
   const handleDownloadTranslation = async (translationId: number) => {
     const key = `translation:${translationId}`;
+    if (!(await allowDownload((TRANSLATION_MB[translationId] ?? 0) * 1_000_000))) return;
     setDownloading((d) => ({ ...d, [key]: { done: 0, total: 1 } }));
     const handle = enqueueTranslationDownload(translationId);
     const unsubscribe = handle.onProgress((p) => setDownloading((d) => ({ ...d, [key]: p })));

@@ -22,11 +22,13 @@ import {
   markTafsirSurahDownloaded,
   markTafsirRefreshed,
   getStaleContent,
+  getManifestSnapshot,
   removeTafsirEntry,
 } from "./manifest";
 import { fetchTranslationSurah, fetchTafsirSurah, type AyahEntry } from "./quranApi";
 import { invalidateTranslationCache } from "./resolve/translation";
 import { invalidateTafsirCache } from "./resolve/tafsir";
+import { getWifiOnly, isCellular, formatDownloadSize } from "./dataPolicy";
 
 // Translation and tafsir text is downloaded straight from api.quran.com onto
 // the phone (nothing is hosted by us) and refreshed whenever the phone is
@@ -180,16 +182,7 @@ async function ensureDir(path: string): Promise<void> {
   }
 }
 
-async function isCellular(): Promise<boolean> {
-  try {
-    const status = await Network.getStatus();
-    return status.connectionType === "cellular";
-  } catch {
-    return false;
-  }
-}
-
-/** Rough size estimate in bytes, for the cellular-data confirmation prompt. */
+/** Rough size estimate in bytes, for the mobile-data warning. */
 export function estimateAudioBytes(ayahCount: number): number {
   const AVG_AYAH_BYTES = 100_000; // ~100KB/ayah average, per the plan's size table
   return ayahCount * AVG_AYAH_BYTES;
@@ -335,23 +328,33 @@ export async function isOnline(): Promise<boolean> {
 }
 
 let refreshing = false;
+// Set when the user declines a refresh over mobile data, so we ask once per app launch.
+let declinedCellularRefresh = false;
 
 /** Re-downloads stale translations/tafsirs. Call when the phone may be online; no-op offline. */
 export async function refreshStaleContent(): Promise<void> {
-  if (refreshing || !(await isOnline())) return;
+  if (refreshing) return;
   refreshing = true;
   try {
+    if (!(await isOnline())) return;
     const stale = getStaleContent(CONTENT_REFRESH_MS);
+    if (!stale.translations.length && !stale.tafsirs.length) return;
+    if (await isCellular()) {
+      if (getWifiOnly() || declinedCellularRefresh) return;
+      const manifest = getManifestSnapshot();
+      const bytes =
+        stale.translations.reduce((sum, id) => sum + manifest.translations[id].bytes, 0) +
+        stale.tafsirs.reduce((sum, id) => sum + manifest.tafsirs[id].bytesTotal, 0);
+      if (!confirm(`You are on mobile data. Update your downloaded tafsirs and translations now? The download is ${formatDownloadSize(bytes)}.`)) {
+        declinedCellularRefresh = true;
+        return;
+      }
+    }
     for (const id of stale.translations) await enqueueTranslationDownload(id, true).promise;
     for (const id of stale.tafsirs) await enqueueTafsirDownload(id, true).promise;
   } finally {
     refreshing = false;
   }
-}
-
-export async function confirmIfCellular(ayahCount: number): Promise<{ needsConfirm: boolean; estimatedBytes: number }> {
-  const cellular = await isCellular();
-  return { needsConfirm: cellular && ayahCount > 1, estimatedBytes: estimateAudioBytes(ayahCount) };
 }
 
 export async function deleteAyahAudio(reciterSlug: string, surah: number, ayah: number): Promise<void> {
