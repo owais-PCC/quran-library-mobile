@@ -1,13 +1,14 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronDown, Loader2 } from "lucide-react";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { TAFSIRS, DEFAULT_TAFSIR_ID, getTafsirsByLanguage } from "@/lib/tafsirs";
+import { TAFSIRS, DEFAULT_TAFSIR_ID } from "@/lib/tafsirs";
 import { resolveTafsirText } from "@/lib/offline/resolve/tafsir";
 import { resolveTranslationText } from "@/lib/offline/resolve/translation";
 import { useAudioActions, useAudioState, TRANSLATIONS, RTL_TRANSLATION_IDS } from "@/context/AudioContext";
 import { useBackClose } from "@/lib/useBackClose";
-import PickerList from "@/components/PickerList";
+import SourceSheet from "./SourceSheet";
+import chaptersTiny from "../../../public/data/chapters-tiny.json";
 
 interface AyahTafseerDrawerProps {
   isOpen: boolean;
@@ -170,15 +171,19 @@ export default function AyahTafseerDrawer({
   const translationInfo = TRANSLATIONS.find((t) => t.id === translationId);
   const translationIsRTL = RTL_TRANSLATION_IDS.includes(translationId);
 
-  const sourceRow = (label: string, name: string | undefined, open: () => void) => (
-    <div className="flex items-center justify-between gap-3 border-t border-divider pt-3 mb-3" dir="ltr">
-      <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</span>
+  const versesCount = chaptersTiny.find((c) => c.id === surahId)?.verses_count;
+
+  // One card per source, with its own colour so translation and tafsir are easy to tell apart.
+  const cardHeader = (label: string, name: string | undefined, tone: string, open: () => void) => (
+    <div className={`flex items-center justify-between gap-3 py-2 pl-4 pr-2.5 ${tone}`} dir={siteIsUrdu ? "rtl" : "ltr"}>
+      <h3 className={siteIsUrdu ? "font-urdu text-lg leading-[2]" : "text-[13px] font-bold uppercase tracking-wider"}>{label}</h3>
       <button
         onClick={open}
-        className="flex items-center gap-1 min-h-9 px-3 rounded-lg bg-primary/5 text-primary text-sm font-semibold active:bg-primary/15"
+        className="flex items-center gap-1.5 min-h-11 min-w-0 px-4 rounded-full border border-current/20 bg-white text-[13px] font-semibold"
+        dir="ltr"
       >
-        <span className="truncate max-w-48">{name}</span>
-        <ChevronRight size={16} className="shrink-0" />
+        <span className="truncate max-w-44">{name}</span>
+        <ChevronDown size={16} className="shrink-0" />
       </button>
     </div>
   );
@@ -193,83 +198,56 @@ export default function AyahTafseerDrawer({
 
       {/* Side Drawer Unit */}
       <div
-        className={`fixed top-0 right-0 bottom-0 z-[1010] w-full max-w-none bg-white shadow-2xl flex flex-col will-change-transform transition-transform duration-300 ease-out ${isOpen ? "translate-x-0" : "translate-x-full"} ${siteIsUrdu ? "font-sans text-right" : ""}`}
+        className={`fixed top-0 right-0 bottom-0 z-[1010] w-full max-w-none bg-[#eef3f2] shadow-2xl flex flex-col will-change-transform transition-transform duration-300 ease-out ${isOpen ? "translate-x-0" : "translate-x-full"} ${siteIsUrdu ? "font-sans text-right" : ""}`}
       >
         {/* Nav Header */}
-            <div 
-              className="flex items-center gap-3 px-6 border-b border-divider bg-white sticky top-0 z-10"
-              style={{ paddingTop: "calc(var(--safe-area-inset-top, 0px) + 1rem)", paddingBottom: "1rem" }}
+        <div
+          className="flex items-center gap-2 px-3 bg-white"
+          style={{ paddingTop: "calc(var(--safe-area-inset-top, 0px) + 0.5rem)", paddingBottom: "0.5rem" }}
+          dir={siteIsUrdu ? "rtl" : "ltr"}
+        >
+          <button onClick={onClose} className="w-11 h-11 flex items-center justify-center rounded-full text-primary active:bg-gray-100 shrink-0" aria-label="Go back">
+            <ChevronLeft size={24} strokeWidth={2.5} className={siteIsUrdu ? "-scale-x-100" : ""} />
+          </button>
+          <div className="flex-1 min-w-0">
+            <h2 className="text-lg font-bold text-primary leading-tight">{surahName}</h2>
+            <p className="text-[13px] text-gray-500">
+              {siteIsUrdu ? `آیت ${ayahNumber}` : `Ayah ${ayahNumber}${versesCount ? ` of ${versesCount}` : ""}`}
+            </p>
+          </div>
+        </div>
+
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto p-3.5 book-scrollbar flex flex-col gap-3.5"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          <div className="shrink-0 rounded-3xl bg-primary text-white px-4 py-4 text-center text-[28px] leading-[2.1]" dir="rtl">
+            {arabic.map((part) => (
+              <span key={part.page} style={{ fontFamily: `p${part.page}` }}>
+                {part.words.join(" ")}{" "}
+              </span>
+            ))}
+          </div>
+
+          <section className="shrink-0 rounded-3xl bg-white shadow-sm overflow-hidden">
+            {cardHeader(siteIsUrdu ? "ترجمہ" : "Translation", translationInfo?.name, "bg-[#dcefec] text-primary", () => setPicker("translation"))}
+            <p
+              className={`px-4 py-4 text-gray-800 ${translationIsRTL ? "font-urdu text-[21px] leading-[2.3] text-right" : "text-lg leading-[1.7] text-left"}`}
+              dir={translationIsRTL ? "rtl" : "ltr"}
             >
-              <button
-                onClick={picker ? () => setPicker(null) : onClose}
-                className="p-2 -ml-2 rounded-full text-primary active:bg-gray-100 shrink-0"
-                aria-label="Go back"
-              >
-                <ChevronLeft size={24} strokeWidth={2.5} />
-              </button>
-              <h2 className="flex-1 text-lg font-bold font-serif text-primary">
-                {picker === "translation" ? (siteIsUrdu ? "ترجمہ" : "Translation")
-                  : picker === "tafsir" ? (siteIsUrdu ? "تفسیر" : "Tafsir source")
-                  : siteIsUrdu ? `${surahName} - آیت ${ayahNumber}` : `${surahName} · Ayah ${ayahNumber}`}
-              </h2>
-            </div>
+              {translation ?? <Loader2 className="w-5 h-5 text-primary animate-spin" />}
+            </p>
+          </section>
 
-            {picker && (
-              <div className="flex-1 overflow-y-auto bg-background px-4 py-4 flex flex-col gap-4 text-left" dir="ltr">
-                {picker === "translation"
-                  ? ([["English", false], ["Urdu", true]] as const).map(([title, urdu]) => (
-                      <PickerList
-                        key={title}
-                        title={title}
-                        selected={translationId}
-                        onSelect={(id) => { setTranslationId(id); setPicker(null); }}
-                        // 831 is Roman Urdu: Urdu, but written left-to-right.
-                        items={TRANSLATIONS
-                          .filter((t) => (RTL_TRANSLATION_IDS.includes(t.id) || t.id === 831) === urdu)
-                          .map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
-                      />
-                    ))
-                  : (["english", "urdu", "arabic"] as const).map((lang) => (
-                      <PickerList
-                        key={lang}
-                        title={lang}
-                        selected={selectedTafseerId}
-                        onSelect={(id) => { setSelectedLanguage(lang); setSelectedTafseerId(id); setPicker(null); }}
-                        items={getTafsirsByLanguage(lang).map((t) => ({ id: t.id, label: t.name, detail: t.author }))}
-                      />
-                    ))}
-              </div>
-            )}
-
-            {/* Viewport: stays mounted under the list so the scroll position survives */}
-            <div
-              ref={scrollRef}
-              className={`flex-1 overflow-y-auto px-5 py-5 book-scrollbar bg-white ${picker ? "hidden" : ""}`}
-              style={{ WebkitOverflowScrolling: "touch" }}
-            >
-              <div className="text-2xl leading-[2.2] text-center text-[#1a1a1a] mb-4" dir="rtl">
-                {arabic.map((part) => (
-                  <span key={part.page} style={{ fontFamily: `p${part.page}` }}>
-                    {part.words.join(" ")}{" "}
-                  </span>
-                ))}
-              </div>
-
-              {sourceRow(siteIsUrdu ? "ترجمہ" : "Translation", translationInfo?.name, () => setPicker("translation"))}
-              <p
-                className={`mb-6 text-gray-700 ${translationIsRTL ? "font-urdu text-xl leading-[2] text-right" : "text-base leading-[1.7] text-left"}`}
-                dir={translationIsRTL ? "rtl" : "ltr"}
-              >
-                {translation ?? <Loader2 className="w-5 h-5 text-primary animate-spin" />}
-              </p>
-
-              {sourceRow(siteIsUrdu ? "تفسیر" : "Tafsir", currentTafsirInfo?.name, () => setPicker("tafsir"))}
-
+          <section className="grow shrink-0 rounded-3xl bg-white shadow-sm overflow-hidden">
+            {cardHeader(siteIsUrdu ? "تفسیر" : "Tafsir", currentTafsirInfo?.name, "bg-[#fbecd0] text-[#7a4a00]", () => setPicker("tafsir"))}
+            <div className="px-4 py-4">
               {/* Dynamic Content Core */}
               <div
-                className={`min-h-[200px] tafsir-content pb-10
+                className={`min-h-[160px] tafsir-content pb-6
                   ${isArabicTafsir ? "font-arabic-pure text-2xl leading-[1.8] text-right" : ""}
-                  ${isUrduTafsir ? "font-urdu text-2xl leading-[2] text-right" : ""}
+                  ${isUrduTafsir ? "font-urdu text-xl leading-[2.3] text-right" : ""}
                   ${!isRTL ? "text-left text-gray-700 leading-[1.7] text-base font-sans" : ""}
                 `}
                 dir={isRTL ? "rtl" : "ltr"}
@@ -317,6 +295,30 @@ export default function AyahTafseerDrawer({
                 )}
               </div>
             </div>
+          </section>
+        </div>
+
+        {isOpen && picker === "translation" && (
+          <SourceSheet
+            kind="translation"
+            title="Choose translation"
+            selected={translationId}
+            onSelect={(id) => { setTranslationId(id); setPicker(null); }}
+            onClose={() => setPicker(null)}
+            // 831 is Roman Urdu: Urdu, but written left-to-right.
+            items={TRANSLATIONS.map((t) => ({ id: t.id, name: t.name, author: t.author, lang: RTL_TRANSLATION_IDS.includes(t.id) || t.id === 831 ? "urdu" : "english" }))}
+          />
+        )}
+        {isOpen && picker === "tafsir" && (
+          <SourceSheet
+            kind="tafsir"
+            title="Choose tafsir"
+            selected={selectedTafseerId}
+            onSelect={(id) => { setSelectedLanguage(TAFSIRS.find((t) => t.id === id)?.language ?? "english"); setSelectedTafseerId(id); setPicker(null); }}
+            onClose={() => setPicker(null)}
+            items={TAFSIRS.map((t) => ({ id: t.id, name: t.name, author: t.author, lang: t.language }))}
+          />
+        )}
       </div>
     </>
   );
