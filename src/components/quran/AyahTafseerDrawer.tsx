@@ -240,8 +240,8 @@ export default function AyahTafseerDrawer({
             </p>
           </section>
 
-          <section className="grow shrink-0 rounded-3xl bg-white shadow-sm overflow-hidden">
-            {cardHeader(siteIsUrdu ? "تفسیر" : "Tafsir", currentTafsirInfo?.name, "bg-[#fbecd0] text-[#7a4a00]", () => setPicker("tafsir"))}
+          <section className="grow shrink-0 rounded-3xl bg-[#fffdf4] border-[1.5px] border-[#d4af37] shadow-sm overflow-hidden">
+            {cardHeader(siteIsUrdu ? "تفسیر" : "Tafsir", currentTafsirInfo?.name, "bg-linear-to-br from-[#f3dc8b] to-[#d4af37] text-[#3d2c00]", () => setPicker("tafsir"))}
             <div className="px-4 py-4">
               {/* Dynamic Content Core */}
               <div
