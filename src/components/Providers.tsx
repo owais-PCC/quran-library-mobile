@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { hydrateManifest } from "@/lib/offline/manifest";
+import { refreshStaleContent } from "@/lib/offline/downloadManager";
+import { Network } from "@capacitor/network";
 import DownloadProgressIndicator from "@/components/offline/DownloadProgressIndicator";
 
 function NativeChromeSetup() {
@@ -60,9 +62,19 @@ function OfflineManifestSetup() {
   // instead of hitting Filesystem on every playback/read.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    hydrateManifest().catch((err) => {
-      console.error("Failed to hydrate offline manifest:", err);
+    // Once the manifest is loaded, refresh stale downloads now and each time
+    // the phone comes back online. Offline, existing copies keep working.
+    hydrateManifest()
+      .then(() => refreshStaleContent())
+      .catch((err) => {
+        console.error("Failed to hydrate offline manifest:", err);
+      });
+    const sub = Network.addListener("networkStatusChange", (status) => {
+      if (status.connected) refreshStaleContent().catch(() => {});
     });
+    return () => {
+      sub.then((h) => h.remove());
+    };
   }, []);
 
   return null;

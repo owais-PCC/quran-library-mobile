@@ -1,4 +1,4 @@
-import { Filesystem, Directory } from "@capacitor/filesystem";
+import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Network } from "@capacitor/network";
 import chaptersTiny from "../../../public/data/chapters-tiny.json";
 import pageStarts from "../../../public/data/page-starts.json";
@@ -20,16 +20,28 @@ import {
   removeTranslationEntry,
   isTafsirSurahDownloaded,
   markTafsirSurahDownloaded,
+  markTafsirRefreshed,
+  getStaleContent,
   removeTafsirEntry,
 } from "./manifest";
+import { fetchTranslationSurah, fetchTafsirSurah, type AyahEntry } from "./quranApi";
 import { invalidateTranslationCache } from "./resolve/translation";
 import { invalidateTafsirCache } from "./resolve/tafsir";
 
-// Base URL where the maintainer-generated tafsir/translation bundles
-// (scripts/build-tafsir-bundles.mjs output) are hosted for download —
-// the content-bundles/ folder committed to this same repo, served via
-// GitHub's raw file CDN.
-export const CONTENT_BUNDLE_BASE_URL = "https://raw.githubusercontent.com/owaiskhan820/quran-library-mobile/main/content-bundles";
+// Translation and tafsir text is downloaded straight from api.quran.com onto
+// the phone (nothing is hosted by us) and refreshed whenever the phone is
+// online and its copy is older than this. Offline, the copy keeps working.
+export const CONTENT_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Writes JSON via a temp file so a failed write never clobbers a good copy.
+async function writeJsonAtomic(path: string, data: unknown): Promise<number> {
+  const json = JSON.stringify(data);
+  await ensureDir(path.slice(0, path.lastIndexOf("/")));
+  const tempPath = `${path}.part`;
+  await Filesystem.writeFile({ path: tempPath, data: json, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+  await Filesystem.rename({ from: tempPath, to: path, directory: Directory.Data, toDirectory: Directory.Data });
+  return new Blob([json]).size;
+}
 
 type ChapterTinyEntry = { id: number; verses_count: number };
 const CHAPTERS = chaptersTiny as unknown as ChapterTinyEntry[];
@@ -322,6 +334,21 @@ export async function isOnline(): Promise<boolean> {
   }
 }
 
+let refreshing = false;
+
+/** Re-downloads stale translations/tafsirs. Call when the phone may be online; no-op offline. */
+export async function refreshStaleContent(): Promise<void> {
+  if (refreshing || !(await isOnline())) return;
+  refreshing = true;
+  try {
+    const stale = getStaleContent(CONTENT_REFRESH_MS);
+    for (const id of stale.translations) await enqueueTranslationDownload(id, true).promise;
+    for (const id of stale.tafsirs) await enqueueTafsirDownload(id, true).promise;
+  } finally {
+    refreshing = false;
+  }
+}
+
 export async function confirmIfCellular(ayahCount: number): Promise<{ needsConfirm: boolean; estimatedBytes: number }> {
   const cellular = await isCellular();
   return { needsConfirm: cellular && ayahCount > 1, estimatedBytes: estimateAudioBytes(ayahCount) };
@@ -353,7 +380,7 @@ export async function deleteAllReciterAudio(reciterSlug: string, surahs: number[
 
 // ---- Translation downloads (whole-resource, single file) ----
 
-export function enqueueTranslationDownload(translationId: number): DownloadHandle {
+export function enqueueTranslationDownload(translationId: number, force = false): DownloadHandle {
   const listeners = new Set<(p: DownloadProgress) => void>();
   const id = `translation-${translationId}-${Date.now()}`;
   const label = `Translation ${translationId}`;
@@ -370,7 +397,7 @@ export function enqueueTranslationDownload(translationId: number): DownloadHandl
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
-    promise: Promise.resolve({ total: 1, failed: 0 }),
+    promise: Promise.resolve({ total: CHAPTERS.length, failed: 0 }),
   };
 
   const reportProgress = (progress: DownloadProgress) => {
@@ -380,26 +407,38 @@ export function enqueueTranslationDownload(translationId: number): DownloadHandl
   };
 
   handle.promise = (async () => {
-    reportProgress({ done: 0, total: 1 });
+    const total = CHAPTERS.length;
+    reportProgress({ done: 0, total });
     let failed = 0;
     try {
-      if (isTranslationDownloaded(translationId)) {
-        reportProgress({ done: 1, total: 1 });
-        return { total: 1, failed: 0 };
+      if (!force && isTranslationDownloaded(translationId)) {
+        reportProgress({ done: total, total });
+        return { total, failed: 0 };
       }
-      if (cancelled) return { total: 1, failed: 0 };
-
-      const path = translationPath(translationId);
-      const dir = path.slice(0, path.lastIndexOf("/"));
-      await ensureDir(dir);
-      const tempPath = `${path}.part`;
-      const url = `${CONTENT_BUNDLE_BASE_URL}/translations/${translationId}.json`;
-      await Filesystem.downloadFile({ url, path: tempPath, directory: Directory.Data, recursive: true });
-      const stat = await Filesystem.stat({ path: tempPath, directory: Directory.Data });
-      await Filesystem.rename({ from: tempPath, to: path, directory: Directory.Data, toDirectory: Directory.Data });
-      await markTranslationDownloaded(translationId, stat.size);
-      invalidateTranslationCache(translationId);
-      reportProgress({ done: 1, total: 1 });
+      const ayahs: Record<string, AyahEntry> = {};
+      const footnoteCache = new Map<string, string>();
+      const surahs = CHAPTERS.map((c) => c.id);
+      let done = 0;
+      let index = 0;
+      async function worker() {
+        while (index < surahs.length && !cancelled && !failed) {
+          const surah = surahs[index++];
+          try {
+            Object.assign(ayahs, await fetchTranslationSurah(translationId, surah, footnoteCache));
+          } catch (err) {
+            console.error(`Failed to download translation ${translationId} surah ${surah}:`, err);
+            failed = 1;
+          }
+          done += 1;
+          reportProgress({ done, total });
+        }
+      }
+      await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      if (!cancelled && !failed) {
+        const bytes = await writeJsonAtomic(translationPath(translationId), { resourceId: translationId, ayahs });
+        await markTranslationDownloaded(translationId, bytes);
+        invalidateTranslationCache(translationId);
+      }
     } catch (err) {
       console.error(`Failed to download translation ${translationId}:`, err);
       failed = 1;
@@ -407,7 +446,7 @@ export function enqueueTranslationDownload(translationId: number): DownloadHandl
       activeDownloads.delete(id);
       notifyRegistry();
     }
-    return { total: 1, failed };
+    return { total: CHAPTERS.length, failed };
   })();
 
   return handle;
@@ -425,7 +464,7 @@ export async function deleteTranslation(translationId: number): Promise<void> {
 
 // ---- Tafsir downloads (whole-resource, sharded per-surah files) ----
 
-export function enqueueTafsirDownload(tafsirId: number): DownloadHandle {
+export function enqueueTafsirDownload(tafsirId: number, force = false): DownloadHandle {
   const listeners = new Set<(p: DownloadProgress) => void>();
   const id = `tafsir-${tafsirId}-${Date.now()}`;
   const label = `Tafsir ${tafsirId}`;
@@ -452,7 +491,7 @@ export function enqueueTafsirDownload(tafsirId: number): DownloadHandle {
   };
 
   handle.promise = (async () => {
-    const surahs = CHAPTERS.map((c) => c.id).filter((surah) => !isTafsirSurahDownloaded(tafsirId, surah));
+    const surahs = CHAPTERS.map((c) => c.id).filter((surah) => force || !isTafsirSurahDownloaded(tafsirId, surah));
     const total = CHAPTERS.length;
     let done = total - surahs.length;
     reportProgress({ done, total });
@@ -465,15 +504,8 @@ export function enqueueTafsirDownload(tafsirId: number): DownloadHandle {
           if (cancelled) return;
           const surah = surahs[index++];
           try {
-            const path = tafsirSurahPath(tafsirId, surah);
-            const dir = path.slice(0, path.lastIndexOf("/"));
-            await ensureDir(dir);
-            const tempPath = `${path}.part`;
-            const url = `${CONTENT_BUNDLE_BASE_URL}/tafsirs/${tafsirId}/${String(surah).padStart(3, "0")}.json`;
-            await Filesystem.downloadFile({ url, path: tempPath, directory: Directory.Data, recursive: true });
-            const stat = await Filesystem.stat({ path: tempPath, directory: Directory.Data });
-            await Filesystem.rename({ from: tempPath, to: path, directory: Directory.Data, toDirectory: Directory.Data });
-            await markTafsirSurahDownloaded(tafsirId, surah, stat.size);
+            const bytes = await writeJsonAtomic(tafsirSurahPath(tafsirId, surah), await fetchTafsirSurah(tafsirId, surah, CHAPTERS[surah - 1].verses_count));
+            await markTafsirSurahDownloaded(tafsirId, surah, bytes);
             invalidateTafsirCache(tafsirId, surah);
           } catch (err) {
             console.error(`Failed to download tafsir ${tafsirId} surah ${surah}:`, err);
@@ -485,6 +517,7 @@ export function enqueueTafsirDownload(tafsirId: number): DownloadHandle {
       }
 
       await Promise.all(Array.from({ length: Math.min(CONCURRENCY, surahs.length) }, worker));
+      if (force && !failed && !cancelled) await markTafsirRefreshed(tafsirId);
     } finally {
       activeDownloads.delete(id);
       notifyRegistry();
