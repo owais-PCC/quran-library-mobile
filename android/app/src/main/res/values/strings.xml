@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Quran Library</string>
     <string name="title_activity_main">Quran Library</string>
-    <string name="package_name">com.quranlibrary.app</string>
-    <string name="custom_url_scheme">com.quranlibrary.app</string>
+    <string name="package_name">com.tezztechgroup.quranlibrary</string>
+    <string name="custom_url_scheme">com.tezztechgroup.quranlibrary</string>
 </resources>
