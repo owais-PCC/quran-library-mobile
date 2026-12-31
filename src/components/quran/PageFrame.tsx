@@ -2,11 +2,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadPageFont } from "@/lib/fontLoader";
-import { FRAME_PADDING, ornateLayout, pageFrameSvg } from "@/lib/pageFrame";
+import { FRAME_BLEED, FRAME_PADDING, ornateLayout } from "@/lib/pageFrame";
+import { getFrameImage, peekFrameImage } from "@/lib/frameImage";
 
 /**
  * Draws the border round a Mushaf page and keeps its lines inside it.
- * Pages 1 and 2 (ornate) get a round medallion with the surah title above it.
+ * Pages 1 and 2 (ornate) get an oval medallion with the surah title above it.
  * Frame and text stay hidden until the page fonts are ready, so they appear together.
  */
 export default function PageFrame({ pageNumber, title, children }: {
@@ -21,8 +22,18 @@ export default function PageFrame({ pageNumber, title, children }: {
   const [fontsReady, setFontsReady] = useState(false);
 
   const layout = useMemo(() => (ornate && size.w ? ornateLayout(size.w, size.h) : null), [ornate, size.w, size.h]);
-  const frameHeight = layout?.height ?? size.h;
-  const svg = useMemo(() => (size.w ? pageFrameSvg(size.w, frameHeight, ornate) : ""), [size.w, frameHeight, ornate]);
+  const [drawn, setDrawn] = useState<{ key: string; url: string } | null>(null);
+  const sizeKey = `${size.w}x${size.h}`;
+  const image = size.w ? peekFrameImage(size.w, size.h, ornate) ?? (drawn?.key === sizeKey ? drawn.url : undefined) : undefined;
+
+  useEffect(() => {
+    if (!size.w) return;
+    let cancelled = false;
+    getFrameImage(size.w, size.h, ornate)
+      .then((url) => { if (!cancelled) setDrawn({ key: `${size.w}x${size.h}`, url }); })
+      .catch((err) => console.error("Failed to draw the page frame:", err));
+    return () => { cancelled = true; };
+  }, [size.w, size.h, ornate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,10 +73,10 @@ export default function PageFrame({ pageNumber, title, children }: {
       const width = items.reduce((sum, el) => sum + (el as HTMLElement).offsetWidth, 0);
       if (!width) return;
       if (layout) {
-        // Inside a circle each line has its own limit: the chord at its distance from the centre.
+        // Inside the oval each line has its own limit, set by its distance from the centre.
         const rowHeight = line.offsetHeight;
         const fromCentre = Math.abs(i - (lines.length - 1) / 2) * rowHeight + rowHeight * 0.3;
-        next = Math.min(next, (2 * (layout.radius - 10)) / Math.hypot(width, 2 * fromCentre));
+        next = Math.min(next, 1 / Math.hypot(width / (2 * (layout.radiusX - 8)), fromCentre / (layout.radiusY - 8)));
       } else if (width > line.clientWidth) {
         next = Math.min(next, (line.clientWidth / width) * 0.985);
       }
@@ -75,22 +86,25 @@ export default function PageFrame({ pageNumber, title, children }: {
 
   const textStyle: React.CSSProperties = layout
     ? {
-        padding: `${(layout.height - 2 * layout.radius) / 2}px ${(size.w - 2 * layout.radius) / 2}px`,
-        ["--opening-row" as string]: `${Math.min(40, (layout.radius * 1.6) / 7)}px`,
+        padding: `${size.h / 2 - layout.radiusY}px ${size.w / 2 - layout.radiusX}px`,
+        ["--opening-row" as string]: `${Math.min(40, (layout.radiusY * 1.6) / 7)}px`,
       }
     : { padding: FRAME_PADDING };
 
   return (
     <div ref={boxRef} className="relative z-10 flex-1 min-h-0 mx-1 lg:mx-6 select-none">
-      <div
-        className="absolute inset-x-0"
-        style={{
-          top: (size.h - frameHeight) / 2,
-          height: frameHeight || "100%",
-          visibility: fontsReady && size.w ? "visible" : "hidden",
-        }}
-      >
-        <div className="absolute inset-0 pointer-events-none" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="absolute inset-0" style={{ visibility: fontsReady && image ? "visible" : "hidden" }}>
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element -- a blob drawn on the device
+          <img
+            src={image}
+            alt=""
+            decoding="sync"
+            draggable={false}
+            className="absolute max-w-none pointer-events-none"
+            style={{ left: -FRAME_BLEED, top: -FRAME_BLEED, width: size.w + 2 * FRAME_BLEED, height: size.h + 2 * FRAME_BLEED }}
+          />
+        )}
         <div ref={textRef} className="relative w-full h-full" style={textStyle}>
           {children}
         </div>

@@ -7,23 +7,29 @@ const GREEN_AND_ROSE = ["#cfe8cf", "#14532d", "#2f8a4c", "#c2457e", "#fbfdf6", "
 /** Space the narrow border takes, so the text can be laid out inside it. */
 export const FRAME_PADDING = "22px 24px";
 
-// Ornate frame: distance from its edge to the title panel, and the panel's height.
-const PANEL_INSET = 45;
-const PANEL_HEIGHT = 48;
-const MEDALLION_TOP = PANEL_INSET + PANEL_HEIGHT + 6;
+/** Margin around the frame image, for the finials that poke past its edge. */
+export const FRAME_BLEED = 4;
 
-/** Sizes of the pages 1-2 frame: just tall enough for a round medallion, within the space given. */
+// Ornate frame: distance from its edge to the panels, and the least height a panel may have.
+const PANEL_INSET = 45;
+const TITLE_HEIGHT = 48;
+const PANEL_GAP = 6;
+
+/** Pages 1-2: the frame fills the page; a gently oval medallion, with the rest given to the panels. */
 export function ornateLayout(W: number, H: number) {
   const width = W - 2 * PANEL_INSET;
-  const height = Math.min(H, Math.round(width + 2 * MEDALLION_TOP + 24));
+  const radiusX = width / 2 - 3;
+  const radiusY = Math.min(radiusX * 1.3, H / 2 - PANEL_INSET - TITLE_HEIGHT - PANEL_GAP - 4);
+  const panelHeight = H / 2 - PANEL_INSET - PANEL_GAP - 4 - radiusY;
   return {
-    height,
-    radius: Math.min(width / 2 - 3, (height - 2 * MEDALLION_TOP) / 2 - 4),
-    title: { x: PANEL_INSET, y: PANEL_INSET, width, height: PANEL_HEIGHT },
+    radiusX,
+    radiusY,
+    panelHeight,
+    title: { x: PANEL_INSET, y: PANEL_INSET + (panelHeight - TITLE_HEIGHT) / 2, width, height: TITLE_HEIGHT },
   };
 }
 
-export function pageFrameSvg(W: number, H: number, ornate: boolean): string {
+export function pageFrameSvg(W: number, H: number, ornate: boolean, scale: number): string {
 const [ground, deep, mid, accent, paper, gold] = GREEN_AND_ROSE;
 let o='';
 const P=(d: string, f?: string | 0, s?: string, w?: number)=>`<path d="${d}" fill="${f||'none'}"${s?` stroke="${s}" stroke-width="${w||1}"`:''} stroke-linecap="round"/>`;
@@ -59,19 +65,25 @@ if(!ornate){ // every other page: beading, vine, fine rules
  o+=around(k+1.5,k+1.5,W-2*k-3,H-2*k-3,22,(l,h)=>vine(l,h,ground));
  for(const [x,y] of [[k+12,k+12],[W-k-12,k+12],[k+12,H-k-12],[W-k-12,H-k-12]])o+=rosette(x,y,12);
  k+=24;o+=R(k,k,W-2*k,H-2*k,0,gold,1.6)+around(k+1,k+1,W-2*k-2,H-2*k-2,4.5,rope);k+=7;o+=R(k,k,W-2*k,H-2*k,0,deep,1);
- const x0=k+2,w=W-2*x0,ph=PANEL_HEIGHT;
- // top panel is left plain for the surah title; the bottom one carries ornament
- o+=R(x0,k+2,w,ph,paper,gold,1.4)+R(x0+2.5,k+4.5,w-5,ph-5,0,deep,.6);
- {const y=H-k-2-ph;o+=`<g transform="translate(${x0} ${y})">`+R(0,0,w,ph,ground,deep,1)+`<g transform="translate(0 2)">${vine(w,ph-4,ground)}</g>`;
-   o+=P(`M${w*.22} ${ph/2}C${w*.27} 2 ${w*.32} 5 ${w*.5} 4C${w*.68} 5 ${w*.73} 2 ${w*.78} ${ph/2}C${w*.73} ${ph-2} ${w*.68} ${ph-5} ${w*.5} ${ph-4}C${w*.32} ${ph-5} ${w*.27} ${ph-2} ${w*.22} ${ph/2}Z`,paper,gold,1.6)+bloom(w*.5,ph/2,9,10,accent,gold)+leaf(w*.56,ph/2,0,18,mid)+leaf(w*.44,ph/2,180,18,mid)+'</g>'}
- // round text medallion with filled spandrels
- const top=k+ph+8,hh=H-2*top,cx=W/2,cy=H/2,r=Math.min(w/2-3,hh/2-4);
- const med=`M${cx} ${cy-r}A${r} ${r} 0 1 1 ${cx} ${cy+r}A${r} ${r} 0 1 1 ${cx} ${cy-r}Z`;
+ const {radiusX:rx,radiusY:ry,panelHeight:ph,title}=ornateLayout(W,H);
+ const x0=PANEL_INSET,w=W-2*x0;
+ // flowers, leaves and tendrils scattered evenly over a rectangle
+ const garden=(gx: number,gy: number,gw: number,gh: number)=>{let s='';const rows=Math.max(1,Math.round(gh/26)),dy=gh/rows;
+  for(let n=0;n<rows;n++){const y=gy+dy*(n+.5);for(let x=gx+13+(n%2)*13;x<gx+gw-9;x+=26)s+=curl(x-11,y-7,6,1,mid)+leaf(x,y,(n*70+x)%360,12,mid)+leaf(x,y,(n*70+x+150)%360,10,paper)+bloom(x,y,5.5,6,(n%2?accent:paper),gold)}
+  return s};
+ for(const y of [PANEL_INSET,H-PANEL_INSET-ph])o+=R(x0,y,w,ph,ground,deep,1)+garden(x0,y,w,ph)+R(x0+2.5,y+2.5,w-5,ph-5,0,gold,1.2);
+ // the top panel holds the surah title on a plain band
+ o+=R(x0,title.y,w,title.height,paper,gold,1.4)+R(x0+2.5,title.y+2.5,w-5,title.height-5,0,deep,.6);
+ {const y=H-PANEL_INSET-ph/2-24,h=48;o+=`<g transform="translate(${x0} ${y})">`+P(`M${w*.14} ${h/2}C${w*.22} 0 ${w*.3} 6 ${w*.5} 2C${w*.7} 6 ${w*.78} 0 ${w*.86} ${h/2}C${w*.78} ${h} ${w*.7} ${h-6} ${w*.5} ${h-2}C${w*.3} ${h-6} ${w*.22} ${h} ${w*.14} ${h/2}Z`,paper,gold,1.8)+bloom(w*.5,h/2,13,10,accent,gold)+leaf(w*.58,h/2,0,26,mid)+leaf(w*.42,h/2,180,26,mid)+bloom(w*.28,h/2,7,8,accent,gold)+bloom(w*.72,h/2,7,8,accent,gold)+'</g>'}
+ // oval text medallion with filled spandrels
+ const top=PANEL_INSET+ph+PANEL_GAP,hh=H-2*top,cx=W/2,cy=H/2;
+ const med=`M${cx} ${cy-ry}A${rx} ${ry} 0 1 1 ${cx} ${cy+ry}A${rx} ${ry} 0 1 1 ${cx} ${cy-ry}Z`;
  o+=R(x0,top-4,w,hh+8,ground,gold,1.2);
- let fill='';for(let y=top+8,r=0;y<top+hh;y+=26,r++)for(let x=x0+10+(r%2)*13;x<x0+w;x+=26)fill+=curl(x-11,y-9,7,1,mid)+leaf(x,y,(r*70+x)%360,13,mid)+leaf(x,y,(r*70+x+150)%360,11,paper)+bloom(x,y,5.5,6,(r%2?accent:paper),gold);
+ const fill=garden(x0,top-4,w,hh+8);
  o+=fill+P(med,paper,deep,5)+P(med,0,gold,2.6)+P(med,0,paper,.8);
  o+=`<g transform="translate(${cx} ${cy}) scale(.958) translate(${-cx} ${-cy})">`+P(med,0,mid,1)+'</g>';
- for(const y of [cy-r,cy+r])o+=bloom(cx,y,11,10,accent,gold);
+ for(const y of [cy-ry,cy+ry])o+=bloom(cx,y,11,10,accent,gold);
 }
-return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" overflow="visible" aria-hidden="true">${o}</svg>`;
+const B = FRAME_BLEED;
+return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round((W + 2 * B) * scale)}" height="${Math.round((H + 2 * B) * scale)}" viewBox="${-B} ${-B} ${W + 2 * B} ${H + 2 * B}">${o}</svg>`;
 }
