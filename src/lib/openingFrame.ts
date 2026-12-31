@@ -22,7 +22,7 @@ export function openingLayout(W: number, H: number) {
 
 /** The drawing, as SVG elements for a W x H page. */
 export function openingFrame(W: number, H: number): string {
-const deep='#0f4d25',pale='#effae9',green='#2f9e48',lite='#bfe8b4',paper='#fbfef8',pink='#d4387f',blush='#f4cfe0',grey='#dfe3dc';
+const deep='#093518',pale='#effae9',green='#1d7233',lite='#a9d89c',paper='#fbfef8',pink='#d4387f',blush='#f4cfe0',grey='#dfe3dc';
 let o='';
 const P=(d: string,f?: string|0,s?: string,w?: number)=>`<path d="${d}" fill="${f||'none'}"${s?` stroke="${s}" stroke-width="${w||1}"`:''} stroke-linecap="round" stroke-linejoin="round"/>`;
 const C=(x: number,y: number,r: number,f: string|0,s?: string,w?: number)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f||'none'}"${s?` stroke="${s}" stroke-width="${w||.6}"`:''}/>`;

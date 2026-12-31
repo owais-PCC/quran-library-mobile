@@ -1,7 +1,7 @@
 /** The ornamented surah title, in the frame's green. Sized by the parent's font size. */
 export default function SurahHeader({ surah }: { surah: number | string }) {
   return (
-    <div className="relative flex w-full h-full items-center justify-center text-[#14532d]">
+    <div className="relative flex w-full h-full items-center justify-center text-[#0b3b1f]">
       <span
         className="block text-center leading-none"
         style={{ fontFamily: "QuranCommon", fontVariantLigatures: "common-ligatures", fontFeatureSettings: '"liga" on' }}
@@ -20,7 +20,7 @@ export default function SurahHeader({ surah }: { surah: number | string }) {
 /** The surah name alone, for the title panel that the pages 1-2 frame already draws. */
 export function OpeningTitle({ surah }: { surah: number | string }) {
   return (
-    <span className="leading-none text-[#0f4d25]" style={{ fontFamily: "surah-name-v2" }}>
+    <span className="leading-none text-[#093518]" style={{ fontFamily: "surah-name-v2" }}>
       {`surah${String(Number(surah) || 0).padStart(3, "0")}`}
     </span>
   );

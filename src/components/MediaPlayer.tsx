@@ -235,7 +235,7 @@ const MediaPlayer = memo(function MediaPlayer() {
       } ${isVisible && !isMinimized ? "translate-y-0 opacity-100" : "translate-y-full opacity-0 pointer-events-none"}`}
       style={isMobile ? { paddingBottom: "env(safe-area-inset-bottom)" } : undefined}
     >
-      <div ref={containerRef} className={`relative bg-white border border-white/30 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-4 flex flex-col gap-3 overflow-visible transition-all duration-300 ${
+      <div ref={containerRef} className={`relative bg-white/65 backdrop-blur-md border border-white/40 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] p-4 flex flex-col gap-3 overflow-visible transition-all duration-300 ${
         isMobile ? "rounded-t-3xl rounded-b-none" : "rounded-3xl"
       }`}>
         
@@ -253,8 +253,15 @@ const MediaPlayer = memo(function MediaPlayer() {
             <div
               className={`absolute bottom-0 w-full bg-white border border-gray-100 shadow-2xl rounded-2xl overflow-hidden py-2 max-h-[300px] overflow-y-auto custom-scrollbar animate-fade-in`}
             >
-              <div className="sticky top-0 bg-white px-4 py-2 border-b border-gray-50 mb-1 z-10">
+              <div className="sticky -top-2 -mt-2 bg-white pl-4 pr-2 py-1.5 border-b border-gray-50 mb-1 z-10 flex items-center justify-between">
                 <span className="text-xs font-bold text-muted uppercase tracking-wider">Choose Reciter</span>
+                <button
+                  onClick={() => setIsReciterMenuOpen(false)}
+                  aria-label="Close reciter list"
+                  className="p-2 rounded-full text-gray-600 hover:bg-black/5 active:bg-black/10"
+                >
+                  <X size={18} />
+                </button>
               </div>
               <div className="px-1">
                 {reciters.map((r) => (
@@ -524,7 +531,7 @@ const MediaPlayer = memo(function MediaPlayer() {
         )}
 
         {/* Controls Section */}
-        <div className="flex items-center justify-between bg-white/80 border border-gray-100 rounded-2xl p-2 shadow-sm">
+        <div className="flex items-center justify-between bg-white/40 border border-white/60 rounded-2xl p-2 shadow-sm">
           
           <div className="flex items-center gap-1">
             <button 

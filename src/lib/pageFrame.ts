@@ -2,7 +2,7 @@
 // Pages 1 and 2 use openingFrame.ts; every other page gets a narrow vine border.
 
 // ground, deep, mid, accent, paper, gold
-const GREEN_AND_ROSE = ["#cfe8cf", "#14532d", "#2f8a4c", "#c2457e", "#fbfdf6", "#8aa84a"];
+const GREEN_AND_ROSE = ["#aed6b0", "#0b3b1f", "#1f6b37", "#c2457e", "#fbfdf6", "#8aa84a"];
 
 import { openingFrame } from "./openingFrame";
 
