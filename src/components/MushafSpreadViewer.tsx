@@ -18,6 +18,7 @@ import pageStarts from "../../public/data/page-starts.json";
 import DownloadPageButton from "@/components/offline/DownloadPageButton";
 import AyahActionPopup from "./quran/AyahActionPopup";
 import AyahTafseerDrawer from "./quran/AyahTafseerDrawer";
+import PageFrame from "./quran/PageFrame";
 
 const chaptersTiny = chapters as ChapterTiny[];
 
@@ -179,7 +180,11 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
     );
   }
 
-  const linesToRender = lines.slice(0, 15);
+  // Pages 1 and 2 have only a few lines: drop the blank rows so the text sits in the middle.
+  const isOpeningPage = pageNumber <= 2;
+  const linesToRender = lines
+    .slice(0, 15)
+    .filter((line) => !isOpeningPage || line.words.length > 0 || ["surah_name", "basmalah", "basmallah"].includes(line.type));
 
   return (
     <div
@@ -197,17 +202,21 @@ const FifteenLineGrid = memo(function FifteenLineGrid({
         className="grid h-full w-full"
         style={{
           fontFamily: `p${pageNumber}`,
-          gridTemplateRows: "repeat(15, minmax(0, 1fr))"
+          gridTemplateRows: isOpeningPage
+            ? `repeat(${linesToRender.length}, minmax(0, 48px))`
+            : "repeat(15, minmax(0, 1fr))",
+          alignContent: isOpeningPage ? "center" : undefined,
         }}
       >
       {linesToRender.map((line, lineIdx) => (
         <div
           key={`line-${pageNumber}-${line.line}`}
+          data-line
           className="flex min-w-0 flex-row items-center px-0 lg:px-4"
           style={{ justifyContent: line.is_centered ? "center" : "space-between" }}
         >
           {line.type === "surah_name" ? (
-            <div className="relative flex w-full h-full items-center justify-center text-secondary">
+            <div className={`relative flex w-full h-full items-center justify-center text-secondary ${isOpeningPage ? "scale-[0.68]" : ""}`}>
               <span
                 className="block text-center leading-none opacity-90 text-[clamp(1.5rem,8vw,2.5rem)] lg:text-[clamp(2.4rem,7vw,2.7rem)]"
                 style={{
@@ -918,16 +927,14 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
                         </div>
                       </div>
 
-                      <div className="mx-2 lg:mx-8 mb-3 border-t border-divider" />
-
-                      <div className="relative z-10 flex-1 w-full pt-2 px-5 lg:px-8 pb-2 select-none">
+                      <PageFrame key={`frame-${page.pageNumber}`} ornate={page.pageNumber <= 2}>
                         <FifteenLineGrid
                           key={`grid-${page.pageNumber}`}
                           pageNumber={page.pageNumber}
                           lines={page.lines}
                           onOpenTafseer={handleOpenTafseer}
                         />
-                      </div>
+                      </PageFrame>
 
                       <div className="mt-auto py-1 flex items-center justify-center text-xl font-medium text-primary opacity-70">
                         {toArabicDigits(page.pageNumber)}
