@@ -2,12 +2,13 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { loadPageFont } from "@/lib/fontLoader";
-import { FRAME_BLEED, FRAME_PADDING, ornateLayout } from "@/lib/pageFrame";
+import { FRAME_BLEED, FRAME_PADDING } from "@/lib/pageFrame";
+import { openingLayout } from "@/lib/openingFrame";
 import { getFrameImage, peekFrameImage } from "@/lib/frameImage";
 
 /**
  * Draws the border round a Mushaf page and keeps its lines inside it.
- * Pages 1 and 2 (ornate) get an oval medallion with the surah title above it.
+ * Pages 1 and 2 (ornate) get a framed circle with the surah name above it.
  * Frame and text stay hidden until the page fonts are ready, so they appear together.
  */
 export default function PageFrame({ pageNumber, title, children }: {
@@ -21,7 +22,7 @@ export default function PageFrame({ pageNumber, title, children }: {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [fontsReady, setFontsReady] = useState(false);
 
-  const layout = useMemo(() => (ornate && size.w ? ornateLayout(size.w, size.h) : null), [ornate, size.w, size.h]);
+  const layout = useMemo(() => (ornate && size.w ? openingLayout(size.w, size.h) : null), [ornate, size.w, size.h]);
   const [drawn, setDrawn] = useState<{ key: string; url: string } | null>(null);
   const sizeKey = `${size.w}x${size.h}`;
   const image = size.w ? peekFrameImage(size.w, size.h, ornate) ?? (drawn?.key === sizeKey ? drawn.url : undefined) : undefined;
@@ -76,7 +77,7 @@ export default function PageFrame({ pageNumber, title, children }: {
         // Inside the oval each line has its own limit, set by its distance from the centre.
         const rowHeight = line.offsetHeight;
         const fromCentre = Math.abs(i - (lines.length - 1) / 2) * rowHeight + rowHeight * 0.3;
-        next = Math.min(next, 1 / Math.hypot(width / (2 * (layout.radiusX - 8)), fromCentre / (layout.radiusY - 8)));
+        next = Math.min(next, 1 / Math.hypot(width / (2 * (layout.radius - 4)), fromCentre / (layout.radius - 4)));
       } else if (width > line.clientWidth) {
         next = Math.min(next, (line.clientWidth / width) * 0.985);
       }
@@ -86,8 +87,8 @@ export default function PageFrame({ pageNumber, title, children }: {
 
   const textStyle: React.CSSProperties = layout
     ? {
-        padding: `${size.h / 2 - layout.radiusY}px ${size.w / 2 - layout.radiusX}px`,
-        ["--opening-row" as string]: `${Math.min(40, (layout.radiusY * 1.6) / 7)}px`,
+        padding: `${size.h / 2 - layout.radius}px ${size.w / 2 - layout.radius}px`,
+        ["--opening-row" as string]: `${Math.min(36, (layout.radius * 1.6) / 7)}px`,
       }
     : { padding: FRAME_PADDING };
 
@@ -111,7 +112,7 @@ export default function PageFrame({ pageNumber, title, children }: {
         {layout && (
           <div
             className="absolute flex items-center justify-center pointer-events-none"
-            style={{ left: layout.title.x, top: layout.title.y, width: layout.title.width, height: layout.title.height, fontSize: layout.title.width / 8.6 }}
+            style={{ left: layout.title.x, top: layout.title.y, width: layout.title.width, height: layout.title.height, fontSize: Math.min(34, layout.title.height * 0.85) }}
           >
             {title}
           </div>

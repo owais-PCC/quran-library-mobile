@@ -19,7 +19,7 @@ import DownloadPageButton from "@/components/offline/DownloadPageButton";
 import AyahActionPopup from "./quran/AyahActionPopup";
 import AyahTafseerDrawer from "./quran/AyahTafseerDrawer";
 import PageFrame from "./quran/PageFrame";
-import SurahHeader from "./quran/SurahHeader";
+import SurahHeader, { OpeningTitle } from "./quran/SurahHeader";
 
 const chaptersTiny = chapters as ChapterTiny[];
 
@@ -918,7 +918,7 @@ export default function MushafSpreadViewer({ initialPage }: MushafSpreadViewerPr
                       <PageFrame
                         key={`frame-${page.pageNumber}`}
                         pageNumber={page.pageNumber}
-                        title={page.pageNumber <= 2 ? <SurahHeader surah={getSurahForPage(page.lines)} /> : undefined}
+                        title={page.pageNumber <= 2 ? <OpeningTitle surah={getSurahForPage(page.lines)} /> : undefined}
                       >
                         <FifteenLineGrid
                           key={`grid-${page.pageNumber}`}

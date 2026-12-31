@@ -16,3 +16,12 @@ export default function SurahHeader({ surah }: { surah: number | string }) {
     </div>
   );
 }
+
+/** The surah name alone, for the title panel that the pages 1-2 frame already draws. */
+export function OpeningTitle({ surah }: { surah: number | string }) {
+  return (
+    <span className="leading-none text-[#0f4d25]" style={{ fontFamily: "surah-name-v2" }}>
+      {`surah${String(Number(surah) || 0).padStart(3, "0")}`}
+    </span>
+  );
+}
