@@ -531,7 +531,7 @@ const MediaPlayer = memo(function MediaPlayer() {
         )}
 
         {/* Controls Section */}
-        <div className="flex items-center justify-between bg-white/40 border border-white/60 rounded-2xl p-2 shadow-sm">
+        <div data-tour-player className="flex items-center justify-between bg-white/40 border border-white/60 rounded-2xl p-2 shadow-sm">
           
           <div className="flex items-center gap-1">
             <button 

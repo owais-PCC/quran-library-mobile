@@ -319,6 +319,8 @@ const WordGlyphComponent = function WordGlyph({
   return (
     <div
       role="button"
+      data-word={word.isStopSign ? "end" : "word"}
+      data-ayah={`${word.s}:${word.a}`}
       tabIndex={0}
       onClick={handleTap}
       className={`leading-none font-normal cursor-pointer transition-colors duration-150
