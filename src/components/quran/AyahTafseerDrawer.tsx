@@ -222,7 +222,7 @@ export default function AyahTafseerDrawer({
           className="flex-1 overflow-y-auto p-3.5 book-scrollbar flex flex-col gap-3.5"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          <div className="shrink-0 rounded-3xl bg-primary text-white px-4 py-4 text-center text-[28px] leading-[2.1]" dir="rtl">
+          <div className="shrink-0 rounded-3xl bg-primary text-white px-4 py-4 text-center text-[22px] leading-[2.1]" dir="rtl">
             {arabic.map((part) => (
               <span key={part.page} style={{ fontFamily: `p${part.page}` }}>
                 {part.words.join(" ")}{" "}
@@ -233,7 +233,7 @@ export default function AyahTafseerDrawer({
           <section className="shrink-0 rounded-3xl bg-white shadow-sm overflow-hidden">
             {cardHeader(siteIsUrdu ? "ترجمہ" : "Translation", translationInfo?.name, "bg-[#dcefec] text-primary", () => setPicker("translation"))}
             <p
-              className={`px-4 py-4 text-gray-800 ${translationIsRTL ? "font-urdu text-[21px] leading-[2.3] text-right" : "text-lg leading-[1.7] text-left"}`}
+              className={`px-4 py-4 text-gray-800 ${translationIsRTL ? "font-urdu text-[19px] leading-[2.2] text-right" : "text-lg leading-[1.7] text-left"}`}
               dir={translationIsRTL ? "rtl" : "ltr"}
             >
               {translation ?? <Loader2 className="w-5 h-5 text-primary animate-spin" />}
@@ -247,7 +247,7 @@ export default function AyahTafseerDrawer({
               <div
                 className={`min-h-[160px] tafsir-content pb-6
                   ${isArabicTafsir ? "font-arabic-pure text-2xl leading-[1.8] text-right" : ""}
-                  ${isUrduTafsir ? "font-urdu text-xl leading-[2.3] text-right" : ""}
+                  ${isUrduTafsir ? "font-urdu text-lg leading-[2.25] text-right" : ""}
                   ${!isRTL ? "text-left text-gray-700 leading-[1.7] text-base font-sans" : ""}
                 `}
                 dir={isRTL ? "rtl" : "ltr"}
